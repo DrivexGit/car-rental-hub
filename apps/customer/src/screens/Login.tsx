@@ -1,12 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Loader2 } from "lucide-react";
 import { api, supabase } from "@/lib/supabase";
-import { Button } from "@/components/ui";
+import { Button, Sheet } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { formatPhone } from "@/lib/format";
 
 type Step = "phone" | "code" | "name";
+
+// UAE is the default; the rest are where Drivex customers usually come from. `ok` checks the number without the country code.
+const COUNTRIES = [
+  { code: "971", flag: "🇦🇪", name: "United Arab Emirates", hint: "50 123 4567", ok: /^5\d{8}$/ },
+  { code: "98", flag: "🇮🇷", name: "Iran", hint: "912 345 6789", ok: /^9\d{9}$/ },
+  { code: "968", flag: "🇴🇲", name: "Oman", hint: "9123 4567", ok: /^\d{8}$/ },
+  { code: "966", flag: "🇸🇦", name: "Saudi Arabia", hint: "51 234 5678", ok: /^5\d{8}$/ },
+  { code: "974", flag: "🇶🇦", name: "Qatar", hint: "3312 3456", ok: /^\d{8}$/ },
+  { code: "973", flag: "🇧🇭", name: "Bahrain", hint: "3612 3456", ok: /^\d{8}$/ },
+  { code: "965", flag: "🇰🇼", name: "Kuwait", hint: "500 12345", ok: /^\d{8}$/ },
+  { code: "91", flag: "🇮🇳", name: "India", hint: "98765 43210", ok: /^\d{10}$/ },
+  { code: "92", flag: "🇵🇰", name: "Pakistan", hint: "301 2345678", ok: /^3\d{9}$/ },
+  { code: "44", flag: "🇬🇧", name: "United Kingdom", hint: "7400 123456", ok: /^7\d{9}$/ },
+  { code: "7", flag: "🇷🇺", name: "Russia", hint: "912 345 6789", ok: /^9\d{9}$/ },
+] as const;
 
 export default function Login() {
   const { t } = useI18n();
@@ -18,14 +33,20 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [testMode, setTestMode] = useState(false);
+  const [country, setCountry] = useState<(typeof COUNTRIES)[number]>(COUNTRIES[0]);
+  const [picking, setPicking] = useState(false);
   // Persian/Arabic-Indic digits are converted so a Farsi keyboard still works.
   const asciiPhone = phone.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
   const codeHint = t("Use code {code}", { code: "@@" }).split("@@");
-  const national = asciiPhone.replace(/\D/g, "").replace(/^(00971|971|0)/, "");
-  const full = `+971${national}`;
-  const phoneOk = /^\+9715\d{8}$/.test(full);
-  // Only warn once the number is clearly not a UAE mobile, not while the user is still typing.
-  const phoneHint = national && (!national.startsWith("5") || national.length > 9) ? t("Enter a UAE mobile number, e.g. 50 123 4567.") : "";
+  // A pasted "+971…" / "00971…" or a leading 0 is dropped, so only the national number is left.
+  // The code is only taken off when the number is long enough to hold it (India's 91 can start a national number).
+  const digits = asciiPhone.replace(/\D/g, "").replace(new RegExp(`^00(?=${country.code})`), "");
+  const expected = country.hint.replace(/\D/g, "").length;
+  const national = (digits.startsWith(country.code) && digits.length >= country.code.length + expected ? digits.slice(country.code.length) : digits).replace(/^0/, "");
+  const full = `+${country.code}${national}`;
+  const phoneOk = country.ok.test(national);
+  // Only warn once the number clearly cannot be right, not while the user is still typing.
+  const phoneHint = national && !phoneOk && national.length >= expected ? t("Check the number, e.g. {hint}.", { hint: country.hint }) : "";
 
   useEffect(() => {
     if (!timer) return;
@@ -68,20 +89,38 @@ export default function Login() {
         <Panel title={t("Welcome to Drivex")} sub={t("Enter your mobile number to sign in or create your account.")}>
           <label className="mb-2 block text-sm font-medium text-white/70">{t("Mobile number")}</label>
           <div dir="ltr" className="flex h-14 items-center rounded-xl border border-line bg-white px-4 text-ink focus-within:border-brand">
-            <span className="me-3 shrink-0 whitespace-nowrap border-e border-line pe-3 font-semibold">🇦🇪 +971</span>
-            <input dir="ltr" autoFocus inputMode="tel" placeholder="50 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)}
+            <button type="button" onClick={() => setPicking(true)} aria-label={t("Country code")}
+              className="me-3 flex h-full shrink-0 items-center gap-1 whitespace-nowrap border-e border-line pe-3 font-semibold">
+              {country.flag} +{country.code}<ChevronDown className="h-4 w-4 text-ink-faint" />
+            </button>
+            <input dir="ltr" autoFocus inputMode="tel" placeholder={country.hint} value={phone} onChange={(e) => setPhone(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && phoneOk && sendCode()}
               className="h-full flex-1 bg-transparent text-lg tracking-wide outline-none placeholder:text-ink-faint" />
           </div>
           <Err msg={error || phoneHint} />
           <Button size="lg" className="mt-6" disabled={!phoneOk || busy} onClick={sendCode}>{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : t("Send code")}</Button>
+          <Sheet open={picking} onClose={() => setPicking(false)} title={t("Country code")}>
+            <ul className="text-ink">
+              {COUNTRIES.map((c) => (
+                <li key={c.code}>
+                  <button type="button" onClick={() => { setCountry(c); setPicking(false); setError(""); }}
+                    className="flex h-12 w-full items-center gap-3 rounded-xl px-2 text-start hover:bg-bg">
+                    <span className="text-xl">{c.flag}</span>
+                    <span className="flex-1">{t(c.name)}</span>
+                    <span dir="ltr" className="font-semibold text-ink-muted">+{c.code}</span>
+                    {c.code === country.code && <Check className="h-5 w-5 text-brand" />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Sheet>
           <p className="mt-4 text-center text-xs text-white/50">{t("By continuing you agree to our Terms and Privacy Policy.")}</p>
           <p className="mt-2 flex justify-center gap-4 text-xs text-white/60"><Link to="/terms" className="underline-offset-4 hover:text-white hover:underline">{t("Terms & conditions")}</Link><Link to="/privacy" className="underline-offset-4 hover:text-white hover:underline">{t("Privacy policy")}</Link></p>
         </Panel>
       )}
 
       {step === "code" && (
-        <Panel title={t("Enter the code")} sub={<>{t("We sent a 6-digit code by SMS to")} <b dir="ltr" className="text-white">{formatPhone(full)}</b></>}>
+        <Panel title={t("Enter the code")} sub={<>{t("We sent a 6-digit code on WhatsApp to")} <b dir="ltr" className="text-white">{formatPhone(full)}</b></>}>
           <CodeInput value={code} onChange={(v) => { setCode(v); if (v.length === 6) verify(v); }} />
           {testMode && <p className="mt-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn-text">{t("Test mode: SMS is not connected yet.")} {codeHint[0]}<b>123456</b>{codeHint[1]}</p>}
           <Err msg={error} />
