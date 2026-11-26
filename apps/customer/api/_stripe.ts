@@ -18,6 +18,8 @@ export async function createCheckout(opts: { paymentId: string; invoiceNumber: s
     "line_items[0][price_data][unit_amount]": String(Math.round(opts.amount * 100)),
     "line_items[0][price_data][product_data][name]": `Drivex ${opts.invoiceNumber}`,
     "metadata[payment_id]": opts.paymentId,
+    // the page dies after 31 minutes (Stripe's minimum is 30), so an old link in a chat cannot be paid next to a newer one
+    expires_at: String(Math.floor(Date.now() / 1000) + 31 * 60),
   });
   const res = await fetch(`${API}/checkout/sessions`, { method: "POST", headers: { ...auth(), "Content-Type": "application/x-www-form-urlencoded" }, body: form });
   const data = await res.json();

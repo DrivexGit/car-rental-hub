@@ -64,3 +64,12 @@ export async function markPaidIfCovered(invoiceId: string) {
   const { data: inv } = await admin().from("invoices").select("amount").eq("id", invoiceId).maybeSingle();
   if (inv && (await remainingDue(invoiceId, inv.amount)) === 0) await markInvoicePaid(invoiceId);
 }
+
+/** Posts an urgent case to the staff webhook (STAFF_WEBHOOK_URL). Never throws. */
+export async function notifyStaff(payload: Record<string, unknown>) {
+  const url = process.env.STAFF_WEBHOOK_URL;
+  if (!url) { console.warn("[urgent] STAFF_WEBHOOK_URL not set", payload); return; }
+  try {
+    await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-drivex-key": process.env.STAFF_WEBHOOK_SECRET || "" }, body: JSON.stringify({ type: "urgent_support", ...payload }) });
+  } catch (e) { console.error("[urgent] notify failed", e); }
+}

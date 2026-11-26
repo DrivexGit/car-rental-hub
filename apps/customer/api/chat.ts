@@ -1,4 +1,4 @@
-import { admin, fail, getCustomer, json } from "./_lib.js";
+import { admin, fail, getCustomer, json, notifyStaff } from "./_lib.js";
 
 // Drivex AI support. OpenAI-compatible chat endpoint (AI_BASE_URL / AI_API_KEY / AI_MODEL).
 // Context (FAQ + the customer's own bookings, invoices, fines) is loaded server-side from Supabase.
@@ -60,12 +60,4 @@ export async function POST(req: Request) {
     await notifyStaff({ name: me.full_name, phone: me.phone, message: last, at: new Date().toISOString() });
   }
   return json({ reply, urgent });
-}
-
-async function notifyStaff(payload: Record<string, unknown>) {
-  const url = process.env.STAFF_WEBHOOK_URL;
-  if (!url) { console.warn("[urgent] STAFF_WEBHOOK_URL not set", payload); return; }
-  try {
-    await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-drivex-key": process.env.STAFF_WEBHOOK_SECRET || "" }, body: JSON.stringify({ type: "urgent_support", ...payload }) });
-  } catch (e) { console.error("[urgent] notify failed", e); }
 }
