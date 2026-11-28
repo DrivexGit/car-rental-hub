@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { admin, fail, json, TENANT_ID } from "./_lib.js";
+import { aiEnabled, replyOnWhatsApp } from "./_wa-agent.js";
 
 // WhatsApp Cloud API webhook (Meta). Set this URL in the Meta app under WhatsApp > Configuration:
 // Served at /api/whatsapp-webhook through stripe-webhook.ts (12-function Hobby limit).
@@ -8,6 +9,7 @@ import { admin, fail, json, TENANT_ID } from "./_lib.js";
 //        The body is signed with the app secret (X-Hub-Signature-256), so WHATSAPP_APP_SECRET is needed; without it
 //        the endpoint answers 404, like the Stripe webhook without its secret.
 // A message seen twice (Meta retries) is saved once. Delivery and read receipts are ignored.
+// With WA_AI_ENABLED=true the assistant (_wa-agent.ts) then answers, once per customer per call, after the messages are saved.
 
 const verify = (raw: string, header: string | null, secret: string) => {
   const sig = header?.replace(/^sha256=/, "") ?? "";
@@ -42,6 +44,7 @@ export async function POST(req: Request) {
 
   const db = admin();
   let saved = 0;
+  const toAnswer = new Map<string, { lead: any; number: string; name: string | null; id: string }>();
   for (const entry of body.entry ?? []) for (const change of entry.changes ?? []) {
     const v = change.value ?? {};
     for (const m of v.messages ?? []) {
@@ -51,8 +54,11 @@ export async function POST(req: Request) {
       const number = String(m.from).replace(/\D/g, "");
       const name = v.contacts?.find((c: any) => c.wa_id === m.from)?.profile?.name ?? null;
 
-      let { data: lead } = await db.from("leads").select("id, full_name, current_stage").eq("tenant_id", TENANT_ID).eq("whatsapp_number", number)
-        .order("created_at", { ascending: true }).limit(1).maybeSingle();
+      // an app customer with this number keeps one history: their own lead first
+      const { data: cust } = await db.from("customers").select("lead_id").eq("tenant_id", TENANT_ID).eq("phone", `+${number}`).maybeSingle();
+      let { data: lead } = cust?.lead_id ? await db.from("leads").select("id, full_name, current_stage").eq("id", cust.lead_id).maybeSingle() : { data: null };
+      if (!lead) ({ data: lead } = await db.from("leads").select("id, full_name, current_stage").eq("tenant_id", TENANT_ID).eq("whatsapp_number", number)
+        .order("created_at", { ascending: true }).limit(1).maybeSingle());
       if (!lead) {
         ({ data: lead } = await db.from("leads").insert({
           tenant_id: TENANT_ID, whatsapp_number: number, full_name: name, display_name: name, source: "whatsapp",
@@ -69,6 +75,7 @@ export async function POST(req: Request) {
       });
       if (error) { console.error("[whatsapp-webhook] message not saved", error.message); continue; }
       saved++;
+      toAnswer.set(lead.id, { lead, number, name, id: m.id });
       await db.from("leads").update({ last_message_at: new Date().toISOString() }).eq("id", lead.id);
       await db.from("notifications").insert({
         tenant_id: TENANT_ID, audience: "staff", type: "message", title: `WhatsApp from ${lead.full_name || name || "+" + number}`,
@@ -76,5 +83,7 @@ export async function POST(req: Request) {
       });
     }
   }
+  // ponytail: answered inline (a few seconds); Meta retries are deduplicated above. Move to a queue if replies get slow.
+  if (aiEnabled()) for (const t of toAnswer.values()) await replyOnWhatsApp(t.lead, t.number, t.name, t.id);
   return json({ received: true, saved }); // always 200 for a valid call, or Meta retries
 }

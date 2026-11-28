@@ -27,7 +27,7 @@ for (const [vpName, viewport] of [["mobile", { width: 390, height: 844 }], ["des
   }
 }
 
-// Phone validation (en, mobile): invalid Iranian number disables the button and shows the hint; a valid UAE number enables it.
+// Phone validation (en, mobile): UAE is the default; an Iranian number is refused there and accepted once Iran is picked.
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const page = await ctx.newPage();
 await page.goto(BASE, { waitUntil: "networkidle" });
@@ -35,11 +35,19 @@ await page.waitForTimeout(2800);
 const input = page.locator('input[inputmode="tel"]');
 const btn = page.getByRole("button", { name: /send code/i });
 await input.fill("09121234567");
-const bad = { disabled: await btn.isDisabled(), hint: await page.getByText(/UAE mobile number/).count() };
+const bad = { disabled: await btn.isDisabled(), hint: await page.getByText(/Check the number/).count() };
 await input.fill("۵۰ ۱۲۳ ۴۵۶۷"); // Persian digits
-const persian = { disabled: await btn.isDisabled(), hint: await page.getByText(/UAE mobile number/).count() };
+const persian = { disabled: await btn.isDisabled(), hint: await page.getByText(/Check the number/).count() };
 await input.fill("50 123 4567");
-const good = { disabled: await btn.isDisabled(), hint: await page.getByText(/UAE mobile number/).count() };
+const good = { disabled: await btn.isDisabled(), hint: await page.getByText(/Check the number/).count() };
 await page.screenshot({ path: `${OUT}/login-valid-phone.png` });
-console.log(JSON.stringify({ results, phone: { bad, persian, good } }, null, 1));
+await page.getByRole("button", { name: /country code/i }).click();
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${OUT}/login-country-picker.png` });
+await page.getByRole("button", { name: /Iran/ }).click();
+await page.waitForTimeout(700);
+await input.fill("0912 123 4567");
+const iran = { disabled: await btn.isDisabled(), shown: await page.getByText("+98", { exact: false }).count() > 0 };
+await page.screenshot({ path: `${OUT}/login-iran.png` });
+console.log(JSON.stringify({ results, phone: { bad, persian, good, iran } }, null, 1));
 await browser.close();

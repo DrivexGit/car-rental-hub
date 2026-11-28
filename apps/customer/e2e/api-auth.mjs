@@ -67,6 +67,14 @@ check("per-IP send limit kicks in", blocked, true);
 failTable = true;
 const quiet = console.error; console.error = () => {};
 check("send still works if auth_attempts is missing", await call({ action: "send", phone: "+971505555555" }), 200);
+
+// numbers: UAE by default, other countries with their code (the login screen has a country picker)
+const { normalizePhone } = await s.ssrLoadModule("/api/_customer.ts");
+for (const [raw, want] of [["0501234567", "+971501234567"], ["501234567", "+971501234567"], ["+971 50 123 4567", "+971501234567"], ["00971501234567", "+971501234567"],
+  ["+989123456789", "+989123456789"], ["00989123456789", "+989123456789"], ["+۹۸۹۱۲۳۴۵۶۷۸۹", "+989123456789"], ["+96891234567", "+96891234567"], ["+919876543210", "+919876543210"],
+  ["+97141234567", null], ["+98212345678", null], ["0912345678", null], ["+12", null], ["", null]])
+  check(`phone ${JSON.stringify(raw)} -> ${want}`, normalizePhone(raw), want);
+check("an Iranian number can ask for a code", await call({ action: "send", phone: "+989121112233" }), 200);
 console.error = quiet;
 
 console.log(results.map((r) => (r.ok ? "PASS  " : "FAIL  ") + r.name + (r.ok ? "" : `   -> got ${r.got}, want ${r.want}`)).join("\n"));

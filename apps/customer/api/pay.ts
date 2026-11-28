@@ -41,7 +41,7 @@ export async function POST(req: Request) {
   if (due <= 0) return fail("This invoice is already paid.");
   const category = inv.reservation_id ? "rental" : "other";
   // one online payment at a time per invoice: a second checkout would charge the customer twice
-  const { data: open } = await db.from("payments").select("id").eq("invoice_id", inv.id).eq("status", "pending").gte("created_at", new Date(Date.now() - 30 * 60_000).toISOString()).limit(1);
+  const { data: open } = await db.from("payments").select("id").eq("invoice_id", inv.id).eq("status", "pending").gte("created_at", new Date(Date.now() - 32 * 60_000).toISOString()).limit(1); // longer than the Stripe page lives (31 min)
   if (open?.length) return fail("A payment for this invoice is already in progress. Finish it, or try again in 30 minutes.", 409);
 
   if (process.env.STRIPE_SECRET_KEY) {
