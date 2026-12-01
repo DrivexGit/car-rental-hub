@@ -55,7 +55,7 @@ export async function POST(req: Request) {
       const name = v.contacts?.find((c: any) => c.wa_id === m.from)?.profile?.name ?? null;
 
       // an app customer with this number keeps one history: their own lead first
-      const { data: cust } = await db.from("customers").select("lead_id").eq("tenant_id", TENANT_ID).eq("phone", `+${number}`).maybeSingle();
+      const { data: cust } = await db.from("customers").select("lead_id").eq("tenant_id", TENANT_ID).eq("phone", `+${number}`).is("deleted_at", null).maybeSingle();
       let { data: lead } = cust?.lead_id ? await db.from("leads").select("id, full_name, current_stage").eq("id", cust.lead_id).maybeSingle() : { data: null };
       if (!lead) ({ data: lead } = await db.from("leads").select("id, full_name, current_stage").eq("tenant_id", TENANT_ID).eq("whatsapp_number", number)
         .order("created_at", { ascending: true }).limit(1).maybeSingle());

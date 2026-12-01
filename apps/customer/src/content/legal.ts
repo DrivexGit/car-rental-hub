@@ -135,11 +135,11 @@ export const LEGAL: Record<DocId, Partial<Record<Lang, Doc>> & Pick<Record<Lang,
           "These providers may only use your data to serve us, and some may process it outside the UAE with appropriate safeguards.",
         ] },
         { h: "4. The AI assistant", p: ["When you chat with the Drivex AI assistant, your message and the details needed to answer it (such as your own bookings and invoices) are sent to our AI provider to write the reply. Please do not type card numbers, passwords or other sensitive details in the chat."] },
-        { h: "5. How long we keep it", p: ["We keep your data while your account is open and for as long as the law or our legitimate needs require, for example invoices, fines and accident records. When we no longer need it, we delete it or make it anonymous."] },
+        { h: "5. How long we keep it", p: ["We keep your data while your account is open and for as long as the law or our legitimate needs require, for example invoices, fines and accident records. When you close your account, these records stay archived on our side, not public, and we delete them or make them anonymous when we no longer need them."] },
         { h: "6. Security", p: ["We use access controls and encrypted connections to protect your data. No system is perfectly secure, so please keep your sign-in code private."] },
         { h: "7. Your rights", p: [
           "You can ask us to give you a copy of your data, correct it, delete it, or stop some uses of it, and you can switch notifications off in the app (Profile → Notifications).",
-          "To delete your account and data, use the Delete my account page. For other requests, write to us.",
+          "You can close your account yourself on the Delete my account page in the app. It is closed at once and you can no longer sign in with it. For other requests, write to us.",
         ] },
         { h: "8. Children", p: ["The app is for adults who can legally rent a car. We do not knowingly collect data from children."] },
         { h: "9. Changes and contact", p: [
@@ -175,11 +175,11 @@ export const LEGAL: Record<DocId, Partial<Record<Lang, Doc>> & Pick<Record<Lang,
           "لا يجوز لهؤلاء استخدام بياناتك إلا لخدمتنا، وقد يعالج بعضهم البيانات خارج الإمارات مع ضمانات مناسبة.",
         ] },
         { h: "4. المساعد الذكي", p: ["عندما تتحدث مع مساعد درايفكس الذكي، تُرسل رسالتك والتفاصيل اللازمة للإجابة (مثل حجوزاتك وفواتيرك) إلى مزود الذكاء الاصطناعي لدينا لكتابة الرد. يرجى عدم كتابة أرقام البطاقات أو كلمات المرور أو أي تفاصيل حساسة في المحادثة."] },
-        { h: "5. مدة الاحتفاظ", p: ["نحتفظ ببياناتك طالما حسابك مفتوح، ولما يتطلبه القانون أو احتياجاتنا المشروعة، مثل الفواتير والمخالفات وسجلات الحوادث. وحين لا نحتاجها نحذفها أو نجعلها مجهولة الهوية."] },
+        { h: "5. مدة الاحتفاظ", p: ["نحتفظ ببياناتك طالما حسابك مفتوح، ولما يتطلبه القانون أو احتياجاتنا المشروعة، مثل الفواتير والمخالفات وسجلات الحوادث. وعند إغلاق حسابك تبقى هذه السجلات مؤرشفة لدينا وغير منشورة، ونحذفها أو نجعلها مجهولة الهوية حين لا نحتاجها."] },
         { h: "6. الأمان", p: ["نستخدم ضوابط وصول واتصالات مشفرة لحماية بياناتك. لا يوجد نظام آمن تماماً، لذا يرجى إبقاء رمز الدخول سرياً."] },
         { h: "7. حقوقك", p: [
           "يمكنك أن تطلب منا نسخة من بياناتك أو تصحيحها أو حذفها أو إيقاف بعض استخداماتها، ويمكنك إيقاف الإشعارات من التطبيق (الملف الشخصي ← الإشعارات).",
-          "لحذف حسابك وبياناتك استخدم صفحة «حذف حسابي». ولأي طلب آخر راسلنا.",
+          "يمكنك إغلاق حسابك بنفسك من صفحة «حذف حسابي» في التطبيق. يُغلق فوراً ولا يمكنك تسجيل الدخول به بعد ذلك. ولأي طلب آخر راسلنا.",
         ] },
         { h: "8. الأطفال", p: ["التطبيق للبالغين الذين يحق لهم قانوناً استئجار سيارة. ولا نجمع عمداً بيانات الأطفال."] },
         { h: "9. التعديلات والتواصل", p: [
@@ -193,39 +193,39 @@ export const LEGAL: Record<DocId, Partial<Record<Lang, Doc>> & Pick<Record<Lang,
   delete: {
     en: {
       title: "Delete my account",
-      updated: "Last updated: 8 October 2026",
-      intro: "You can ask us to delete your Drivex account and personal data at any time. Fill in the form below and send it to us by email or WhatsApp.",
+      updated: "Last updated: 1 December 2026",
+      intro: "You can close your Drivex account yourself at any time. Sign in, open this page and tap Delete my account.",
       sections: [
         { h: "What happens", p: [
-          "• We confirm that the request is yours, using the mobile number on your account.",
-          "• We aim to finish within 30 days and we tell you when it is done.",
-          "• We delete your profile, photo, uploaded documents, chat messages and notification settings.",
+          "• Your account is closed immediately and you can no longer sign in with it.",
+          "• You stop getting notifications from us.",
+          "• If you sign in again later with the same mobile number, you start a new, empty account.",
         ] },
-        { h: "What we may have to keep", p: [
-          "Some records must be kept for the time the law requires, for example invoices, payments, Salik and traffic fines, and accident reports. We keep only what is needed and delete it when that time ends.",
+        { h: "What we keep", p: [
+          "We keep the records the law requires us to keep, for example bookings, invoices, payments, Salik and traffic fines, accident reports and identity documents. They stay archived on our side, are not public, and are kept only as long as needed.",
         ] },
-        { h: "Before you ask", p: [
-          "• Open bookings must be finished or cancelled, and unpaid invoices and fines must be settled. We cannot delete an account with an active rental.",
-          "• Deleting is permanent. You will need to create a new account to book again, and your past bookings and offers cannot be restored.",
+        { h: "Before you delete", p: [
+          "• Closing your account does not cancel open bookings or unpaid invoices and fines. Please finish or cancel them first, or contact us.",
+          "• You cannot reopen a closed account, and its past bookings and offers will not appear in a new account.",
         ] },
       ],
     },
     ar: {
       title: "حذف حسابي",
-      updated: "آخر تحديث: 8 أكتوبر 2026",
-      intro: "يمكنك في أي وقت أن تطلب منا حذف حسابك في درايفكس وبياناتك الشخصية. عبّئ النموذج أدناه وأرسله إلينا بالبريد الإلكتروني أو واتساب.",
+      updated: "آخر تحديث: 1 ديسمبر 2026",
+      intro: "يمكنك إغلاق حسابك في درايفكس بنفسك في أي وقت. سجّل الدخول وافتح هذه الصفحة واضغط «حذف حسابي».",
       sections: [
         { h: "ماذا يحدث", p: [
-          "• نتأكد أن الطلب منك، من خلال رقم الجوال المسجل في حسابك.",
-          "• نهدف إلى إنهاء الطلب خلال 30 يوماً ونخبرك عند الانتهاء.",
-          "• نحذف ملفك الشخصي وصورتك والوثائق التي رفعتها ورسائل المحادثة وإعدادات الإشعارات.",
+          "• يُغلق حسابك فوراً ولا يمكنك تسجيل الدخول به بعد ذلك.",
+          "• تتوقف إشعاراتنا إليك.",
+          "• إذا سجلت الدخول لاحقاً بالرقم نفسه، يبدأ لك حساب جديد فارغ.",
         ] },
-        { h: "ما قد نضطر إلى الاحتفاظ به", p: [
-          "يجب الاحتفاظ ببعض السجلات للمدة التي يقتضيها القانون، مثل الفواتير والمدفوعات ورسوم سالك والمخالفات المرورية وبلاغات الحوادث. نحتفظ بما يلزم فقط ونحذفه عند انتهاء المدة.",
+        { h: "ما نحتفظ به", p: [
+          "نحتفظ بالسجلات التي يلزمنا القانون بالاحتفاظ بها، مثل الحجوزات والفواتير والمدفوعات ورسوم سالك والمخالفات المرورية وبلاغات الحوادث ووثائق الهوية. تبقى مؤرشفة لدينا وغير منشورة، ونحتفظ بها للمدة اللازمة فقط.",
         ] },
-        { h: "قبل أن تطلب", p: [
-          "• يجب إنهاء الحجوزات المفتوحة أو إلغاؤها وتسوية الفواتير والمخالفات غير المسددة. لا يمكن حذف حساب لديه إيجار قائم.",
-          "• الحذف نهائي. ستحتاج إلى إنشاء حساب جديد للحجز مرة أخرى، ولا يمكن استعادة حجوزاتك السابقة وعروضك.",
+        { h: "قبل الحذف", p: [
+          "• إغلاق الحساب لا يلغي الحجوزات المفتوحة ولا الفواتير والمخالفات غير المسددة. يرجى إنهاؤها أو إلغاؤها أولاً، أو التواصل معنا.",
+          "• لا يمكن إعادة فتح حساب مغلق، ولن تظهر حجوزاته وعروضه السابقة في الحساب الجديد.",
         ] },
       ],
     },

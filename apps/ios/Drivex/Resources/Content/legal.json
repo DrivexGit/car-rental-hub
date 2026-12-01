@@ -310,7 +310,7 @@
     {
      "h": "5. How long we keep it",
      "p": [
-      "We keep your data while your account is open and for as long as the law or our legitimate needs require, for example invoices, fines and accident records. When we no longer need it, we delete it or make it anonymous."
+      "We keep your data while your account is open and for as long as the law or our legitimate needs require, for example invoices, fines and accident records. When you close your account, these records stay archived on our side, not public, and we delete them or make them anonymous when we no longer need them."
      ]
     },
     {
@@ -323,7 +323,7 @@
      "h": "7. Your rights",
      "p": [
       "You can ask us to give you a copy of your data, correct it, delete it, or stop some uses of it, and you can switch notifications off in the app (Profile → Notifications).",
-      "To delete your account and data, use the Delete my account page. For other requests, write to us."
+      "You can close your account yourself on the Delete my account page in the app. It is closed at once and you can no longer sign in with it. For other requests, write to us."
      ]
     },
     {
@@ -385,7 +385,7 @@
     {
      "h": "5. مدة الاحتفاظ",
      "p": [
-      "نحتفظ ببياناتك طالما حسابك مفتوح، ولما يتطلبه القانون أو احتياجاتنا المشروعة، مثل الفواتير والمخالفات وسجلات الحوادث. وحين لا نحتاجها نحذفها أو نجعلها مجهولة الهوية."
+      "نحتفظ ببياناتك طالما حسابك مفتوح، ولما يتطلبه القانون أو احتياجاتنا المشروعة، مثل الفواتير والمخالفات وسجلات الحوادث. وعند إغلاق حسابك تبقى هذه السجلات مؤرشفة لدينا وغير منشورة، ونحذفها أو نجعلها مجهولة الهوية حين لا نحتاجها."
      ]
     },
     {
@@ -398,7 +398,7 @@
      "h": "7. حقوقك",
      "p": [
       "يمكنك أن تطلب منا نسخة من بياناتك أو تصحيحها أو حذفها أو إيقاف بعض استخداماتها، ويمكنك إيقاف الإشعارات من التطبيق (الملف الشخصي ← الإشعارات).",
-      "لحذف حسابك وبياناتك استخدم صفحة «حذف حسابي». ولأي طلب آخر راسلنا."
+      "يمكنك إغلاق حسابك بنفسك من صفحة «حذف حسابي» في التطبيق. يُغلق فوراً ولا يمكنك تسجيل الدخول به بعد ذلك. ولأي طلب آخر راسلنا."
      ]
     },
     {
@@ -460,7 +460,7 @@
     {
      "h": "۵. مدت نگهداری",
      "p": [
-      "تا وقتی حسابتان باز است داده‌هایتان را نگه می‌داریم و بعد از آن، تا جایی که قانون یا نیازهای مشروع ما ایجاب کند؛ برای نمونه فاکتورها، جریمه‌ها و سوابق تصادف. وقتی دیگر لازم نباشند، آن‌ها را حذف یا ناشناس می‌کنیم."
+      "تا وقتی حسابتان باز است داده‌هایتان را نگه می‌داریم و بعد از آن، تا جایی که قانون یا نیازهای مشروع ما ایجاب کند؛ برای نمونه فاکتورها، جریمه‌ها و سوابق تصادف. وقتی حسابتان را ببندید، این سوابق نزد ما بایگانی می‌مانند و عمومی نیستند، و وقتی دیگر لازم نباشند آن‌ها را حذف یا ناشناس می‌کنیم."
      ]
     },
     {
@@ -473,7 +473,7 @@
      "h": "۷. حقوق شما",
      "p": [
       "می‌توانید از ما یک نسخه از داده‌هایتان بخواهید، آن‌ها را اصلاح یا حذف کنید، یا برخی استفاده‌ها از آن‌ها را متوقف کنید. اعلان‌ها را هم می‌توانید در برنامه خاموش کنید (پروفایل ← اعلان‌ها).",
-      "برای حذف حساب و داده‌ها، صفحه‌ی «حذف حساب من» را استفاده کنید. برای بقیه‌ی درخواست‌ها، به ما بنویسید."
+      "می‌توانید حسابتان را خودتان از صفحه‌ی «حذف حساب من» در برنامه ببندید. همان لحظه بسته می‌شود و دیگر نمی‌توانید با آن وارد شوید. برای بقیه‌ی درخواست‌ها، به ما بنویسید."
      ]
     },
     {
@@ -495,84 +495,84 @@
  "delete": {
   "en": {
    "title": "Delete my account",
-   "updated": "Last updated: 8 October 2026",
-   "intro": "You can ask us to delete your Drivex account and personal data at any time. Fill in the form below and send it to us by email or WhatsApp.",
+   "updated": "Last updated: 1 December 2026",
+   "intro": "You can close your Drivex account yourself at any time. Sign in, open this page and tap Delete my account.",
    "sections": [
     {
      "h": "What happens",
      "p": [
-      "• We confirm that the request is yours, using the mobile number on your account.",
-      "• We aim to finish within 30 days and we tell you when it is done.",
-      "• We delete your profile, photo, uploaded documents, chat messages and notification settings."
+      "• Your account is closed immediately and you can no longer sign in with it.",
+      "• You stop getting notifications from us.",
+      "• If you sign in again later with the same mobile number, you start a new, empty account."
      ]
     },
     {
-     "h": "What we may have to keep",
+     "h": "What we keep",
      "p": [
-      "Some records must be kept for the time the law requires, for example invoices, payments, Salik and traffic fines, and accident reports. We keep only what is needed and delete it when that time ends."
+      "We keep the records the law requires us to keep, for example bookings, invoices, payments, Salik and traffic fines, accident reports and identity documents. They stay archived on our side, are not public, and are kept only as long as needed."
      ]
     },
     {
-     "h": "Before you ask",
+     "h": "Before you delete",
      "p": [
-      "• Open bookings must be finished or cancelled, and unpaid invoices and fines must be settled. We cannot delete an account with an active rental.",
-      "• Deleting is permanent. You will need to create a new account to book again, and your past bookings and offers cannot be restored."
+      "• Closing your account does not cancel open bookings or unpaid invoices and fines. Please finish or cancel them first, or contact us.",
+      "• You cannot reopen a closed account, and its past bookings and offers will not appear in a new account."
      ]
     }
    ]
   },
   "ar": {
    "title": "حذف حسابي",
-   "updated": "آخر تحديث: 8 أكتوبر 2026",
-   "intro": "يمكنك في أي وقت أن تطلب منا حذف حسابك في درايفكس وبياناتك الشخصية. عبّئ النموذج أدناه وأرسله إلينا بالبريد الإلكتروني أو واتساب.",
+   "updated": "آخر تحديث: 1 ديسمبر 2026",
+   "intro": "يمكنك إغلاق حسابك في درايفكس بنفسك في أي وقت. سجّل الدخول وافتح هذه الصفحة واضغط «حذف حسابي».",
    "sections": [
     {
      "h": "ماذا يحدث",
      "p": [
-      "• نتأكد أن الطلب منك، من خلال رقم الجوال المسجل في حسابك.",
-      "• نهدف إلى إنهاء الطلب خلال 30 يوماً ونخبرك عند الانتهاء.",
-      "• نحذف ملفك الشخصي وصورتك والوثائق التي رفعتها ورسائل المحادثة وإعدادات الإشعارات."
+      "• يُغلق حسابك فوراً ولا يمكنك تسجيل الدخول به بعد ذلك.",
+      "• تتوقف إشعاراتنا إليك.",
+      "• إذا سجلت الدخول لاحقاً بالرقم نفسه، يبدأ لك حساب جديد فارغ."
      ]
     },
     {
-     "h": "ما قد نضطر إلى الاحتفاظ به",
+     "h": "ما نحتفظ به",
      "p": [
-      "يجب الاحتفاظ ببعض السجلات للمدة التي يقتضيها القانون، مثل الفواتير والمدفوعات ورسوم سالك والمخالفات المرورية وبلاغات الحوادث. نحتفظ بما يلزم فقط ونحذفه عند انتهاء المدة."
+      "نحتفظ بالسجلات التي يلزمنا القانون بالاحتفاظ بها، مثل الحجوزات والفواتير والمدفوعات ورسوم سالك والمخالفات المرورية وبلاغات الحوادث ووثائق الهوية. تبقى مؤرشفة لدينا وغير منشورة، ونحتفظ بها للمدة اللازمة فقط."
      ]
     },
     {
-     "h": "قبل أن تطلب",
+     "h": "قبل الحذف",
      "p": [
-      "• يجب إنهاء الحجوزات المفتوحة أو إلغاؤها وتسوية الفواتير والمخالفات غير المسددة. لا يمكن حذف حساب لديه إيجار قائم.",
-      "• الحذف نهائي. ستحتاج إلى إنشاء حساب جديد للحجز مرة أخرى، ولا يمكن استعادة حجوزاتك السابقة وعروضك."
+      "• إغلاق الحساب لا يلغي الحجوزات المفتوحة ولا الفواتير والمخالفات غير المسددة. يرجى إنهاؤها أو إلغاؤها أولاً، أو التواصل معنا.",
+      "• لا يمكن إعادة فتح حساب مغلق، ولن تظهر حجوزاته وعروضه السابقة في الحساب الجديد."
      ]
     }
    ]
   },
   "fa": {
    "title": "حذف حساب من",
-   "updated": "آخرین به‌روزرسانی: ۸ اکتبر ۲۰۲۶",
-   "intro": "هر زمان بخواهید می‌توانید از ما بخواهید حساب درایوکس و داده‌های شخصی‌تان را حذف کنیم. فرم زیر را پر کنید و از طریق ایمیل یا واتساپ برای ما بفرستید.",
+   "updated": "آخرین به‌روزرسانی: ۱ دسامبر ۲۰۲۶",
+   "intro": "هر زمان بخواهید می‌توانید حساب درایوکس خود را خودتان ببندید. وارد شوید، این صفحه را باز کنید و «حذف حساب من» را بزنید.",
    "sections": [
     {
      "h": "چه اتفاقی می‌افتد",
      "p": [
-      "• تأیید می‌کنیم که درخواست از خودتان است، با استفاده از شماره‌ی موبایل حساب.",
-      "• تلاش می‌کنیم کار را تا ۳۰ روز تمام کنیم و وقتی تمام شد به شما خبر می‌دهیم.",
-      "• پروفایل، عکس، مدارک بارگذاری‌شده، پیام‌های گفتگو و تنظیمات اعلان شما را حذف می‌کنیم."
+      "• حساب شما همان لحظه بسته می‌شود و دیگر نمی‌توانید با آن وارد شوید.",
+      "• اعلان‌های ما برای شما قطع می‌شود.",
+      "• اگر بعداً با همان شماره وارد شوید، یک حساب تازه و خالی برایتان ساخته می‌شود."
      ]
     },
     {
-     "h": "چه چیزهایی را شاید نگه داریم",
+     "h": "چه چیزهایی را نگه می‌داریم",
      "p": [
-      "بعضی سوابق باید به مدتی که قانون می‌گوید نگه داشته شوند، مثلاً فاکتورها، پرداخت‌ها، سالیک و جریمه‌های راهنمایی و رانندگی و گزارش‌های تصادف. فقط آنچه لازم است را نگه می‌داریم و وقتی آن مدت تمام شد، حذفش می‌کنیم."
+      "سوابقی را که قانون از ما می‌خواهد نگه می‌داریم، مثلاً رزروها، فاکتورها، پرداخت‌ها، سالیک و جریمه‌ها، گزارش‌های تصادف و مدارک هویتی. این‌ها نزد ما بایگانی می‌مانند، عمومی نیستند و فقط تا وقتی لازم است نگه داشته می‌شوند."
      ]
     },
     {
-     "h": "قبل از درخواست",
+     "h": "قبل از حذف",
      "p": [
-      "• رزروهای باز باید تمام یا لغو شده باشند و فاکتورها و جریمه‌های پرداخت‌نشده باید تسویه شوند. حسابی که اجاره‌ی فعال دارد را نمی‌توانیم حذف کنیم.",
-      "• حذف دائمی است. برای رزرو دوباره باید حساب جدید بسازید و رزروهای قبلی و پیشنهادها بازگردانده نمی‌شوند."
+      "• بستن حساب رزروهای باز و فاکتورها و جریمه‌های پرداخت‌نشده را لغو نمی‌کند. لطفاً اول آن‌ها را تمام یا لغو کنید، یا با ما تماس بگیرید.",
+      "• حساب بسته‌شده دوباره باز نمی‌شود و رزروها و پیشنهادهای قبلی‌اش در حساب تازه نمی‌آیند."
      ]
     }
    ]

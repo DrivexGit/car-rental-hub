@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { aed, fdate } from '@/lib/format';
 
@@ -18,6 +19,7 @@ const Face = ({ c, className }: { c: any; className?: string }) => (
 export default function Customers() {
   const [rows, setRows] = useState<any[]>([]);
   const [q, setQ] = useState('');
+  const [archived, setArchived] = useState(false); // customers who deleted their account in the app (deleted_at set)
   const [params, setParams] = useSearchParams();
   const openId = params.get('id');
 
@@ -26,14 +28,19 @@ export default function Customers() {
       .then(({ data }) => setRows((data as any) || []));
   }, []);
 
-  const filtered = rows.filter((r) => !q || `${r.full_name} ${r.phone} ${r.email ?? ''}`.toLowerCase().includes(q.toLowerCase()));
+  const filtered = rows.filter((r) => !!r.deleted_at === archived).filter((r) => !q || `${r.full_name} ${r.phone} ${r.email ?? ''}`.toLowerCase().includes(q.toLowerCase()));
 
   return (
     <div>
       <h1 className="mb-4 text-2xl font-semibold">App customers</h1>
-      <Input placeholder="Search name, phone, email…" value={q} onChange={(e) => setQ(e.target.value)} className="mb-4 max-w-xs" />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Tabs value={archived ? 'archived' : 'active'} onValueChange={(v) => setArchived(v === 'archived')}>
+          <TabsList><TabsTrigger value="active">Active</TabsTrigger><TabsTrigger value="archived">Archived ({rows.filter((r) => r.deleted_at).length})</TabsTrigger></TabsList>
+        </Tabs>
+        <Input placeholder="Search name, phone, email…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-xs" />
+      </div>
       <Table>
-        <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Phone</TableHead><TableHead>Joined</TableHead><TableHead className="text-right">Bookings</TableHead><TableHead className="text-right">Spent</TableHead><TableHead className="text-right">Unpaid</TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Phone</TableHead><TableHead>{archived ? 'Deleted' : 'Joined'}</TableHead><TableHead className="text-right">Bookings</TableHead><TableHead className="text-right">Spent</TableHead><TableHead className="text-right">Unpaid</TableHead></TableRow></TableHeader>
         <TableBody>
           {filtered.map((r) => {
             const paid = (r.invoices || []).filter((i: any) => i.status === 'paid').reduce((a: number, i: any) => a + Number(i.amount), 0);
@@ -47,14 +54,14 @@ export default function Customers() {
                   </div>
                 </TableCell>
                 <TableCell className="text-sm">{r.phone}</TableCell>
-                <TableCell className="text-xs">{fdate(r.created_at)}</TableCell>
+                <TableCell className="text-xs">{fdate(archived ? r.deleted_at : r.created_at)}</TableCell>
                 <TableCell className="text-right">{(r.reservations || []).length}</TableCell>
                 <TableCell className="text-right">{aed(paid)}</TableCell>
                 <TableCell className="text-right">{unpaid ? <span className="font-medium text-amber-700">{aed(unpaid)}</span> : '—'}</TableCell>
               </TableRow>
             );
           })}
-          {!filtered.length && <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">No app customers yet</TableCell></TableRow>}
+          {!filtered.length && <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">{archived ? 'No deleted accounts' : 'No app customers yet'}</TableCell></TableRow>}
         </TableBody>
       </Table>
       <Sheet open={!!openId} onOpenChange={(o) => !o && setParams({})}>
@@ -103,7 +110,7 @@ function CustomerDetail({ id }: { id: string }) {
   if (!d?.c) return <p className="text-muted-foreground">Loading…</p>;
   return (
     <div className="space-y-6">
-      <SheetHeader><SheetTitle className="flex items-center gap-3"><Face c={d.c} className="h-14 w-14" />{d.c.full_name}</SheetTitle></SheetHeader>
+      <SheetHeader><SheetTitle className="flex items-center gap-3"><Face c={d.c} className="h-14 w-14" />{d.c.full_name}{d.c.deleted_at && <Badge variant="outline" className="text-red-700">Account deleted {fdate(d.c.deleted_at)}</Badge>}</SheetTitle></SheetHeader>
       <div className="grid grid-cols-2 gap-3 text-sm">
         <Info label="Phone" value={<a className="underline" href={`tel:${d.c.phone}`}>{d.c.phone}</a>} />
         <Info label="Email" value={d.c.email || '—'} />

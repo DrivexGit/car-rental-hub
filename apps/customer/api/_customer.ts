@@ -43,6 +43,25 @@ export async function createCustomer(phone: string, fullName: string, source: st
 
 /** The customer for a WhatsApp number, or null. */
 export async function customerByPhone(phone: string): Promise<Customer | null> {
-  const { data } = await admin().from("customers").select("*").eq("tenant_id", TENANT_ID).eq("phone", phone).maybeSingle();
+  const { data } = await admin().from("customers").select("*").eq("tenant_id", TENANT_ID).eq("phone", phone).is("deleted_at", null).maybeSingle();
   return (data as Customer | null) ?? null;
+}
+
+/** Archives a customer ("delete my account"). Nothing is erased: the row, bookings and invoices stay, marked deleted_at.
+ *  The auth user gets a new hidden email (so the phone can sign up again as a fresh account) and is banned, its sessions end,
+ *  and its push devices are removed. */
+export async function archiveCustomer(c: Pick<Customer, "id" | "phone">) {
+  const db = admin();
+  const at = new Date();
+  const { error } = await db.from("customers").update({ deleted_at: at.toISOString() }).eq("id", c.id).is("deleted_at", null);
+  if (error) return { ok: false as const, error: "Could not close your account. Please try again." };
+  const email = emailFor(c.phone).replace("@", `.deleted-${at.getTime()}@`);
+  const { error: authError } = await db.auth.admin.updateUserById(c.id, { email, email_confirm: true, ban_duration: "876000h" })
+    .catch((e) => ({ error: e as Error }));
+  if (authError) {
+    await db.from("customers").update({ deleted_at: null }).eq("id", c.id); // undo, so the account is not left half closed
+    return { ok: false as const, error: "Could not close your account. Please try again." };
+  }
+  await db.from("push_subscriptions").delete().eq("user_id", c.id);
+  return { ok: true as const };
 }

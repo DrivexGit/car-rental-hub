@@ -56,12 +56,10 @@ private struct LegalBody: View {
 /// The account deletion page, with a request form sent by email or WhatsApp (nothing is deleted from the app itself).
 struct DeleteAccountView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.openURL) private var openURL
-    @State private var name = ""
-    @State private var phone = ""
-    @State private var email = ""
-    @State private var reason = ""
+    @Environment(Router.self) private var router
     @State private var sure = false
+    @State private var asking = false // second confirmation
+    @State private var busy = false
     @State private var error = ""
 
     var body: some View {
@@ -69,78 +67,54 @@ struct DeleteAccountView: View {
         InnerPage(title: doc?.title ?? t("Delete my account")) {
             if let doc { LegalBody(doc: doc) }
             VStack(alignment: .leading, spacing: 12) {
-                Text(t("Your request")).font(.dx(18, .semibold)).foregroundStyle(Color.ink)
-                field(t("Full name"), $name)
-                field(t("Mobile number"), $phone, placeholder: "+971 50 123 4567", ltr: true, keyboard: .phonePad)
-                field(t("Email (optional)"), $email, ltr: true, keyboard: .emailAddress)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(t("Reason (optional)")).font(.dx(14, .medium)).foregroundStyle(Color.ink)
-                    TextField("", text: $reason, axis: .vertical).lineLimit(3...5).font(.dx(15))
-                        .padding(12).background(RoundedRectangle(cornerRadius: 12).fill(.white)).overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.line))
-                        .onChange(of: reason) { _, v in if v.count > 500 { reason = String(v.prefix(500)) } }
-                }
-                Button { Haptics.tap(); sure.toggle() } label: {
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: sure ? "checkmark.square.fill" : "square").foregroundStyle(sure ? Color.brand : Color.inkFaint)
-                        Text(t("I understand that deleting my account is permanent.")).foregroundStyle(Color.ink).multilineTextAlignment(.leading)
+                if store.user == nil {
+                    Text(t("Sign in to the app with your mobile number, then open this page to delete your account."))
+                        .font(.dx(14)).foregroundStyle(Color.ink)
+                } else {
+                    Button { Haptics.tap(); sure.toggle() } label: {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: sure ? "checkmark.square.fill" : "square").foregroundStyle(sure ? Color.brand : Color.inkFaint)
+                            Text(t("I understand that deleting my account is permanent.")).foregroundStyle(Color.ink).multilineTextAlignment(.leading)
+                        }
+                        .font(.dx(14))
                     }
-                    .font(.dx(14))
+                    .buttonStyle(.plain)
+                    ErrorText(message: error)
+                    DXButton(variant: .danger, size: .lg, busy: busy, disabled: busy, action: start) { Image(systemName: "trash"); Text(t("Delete my account")) }
                 }
-                .buttonStyle(.plain)
-                ErrorText(message: error)
-                DXButton(size: .lg, action: byEmail) { Image(systemName: "envelope"); Text(t("Send by email")) }
-                DXButton(variant: .soft, size: .lg, action: byWhatsApp) { WhatsAppMark().frame(width: 20, height: 20); Text(t("Send by WhatsApp")) }
-                Text(t("This opens your email app or WhatsApp with the request ready to send. We reply from the same channel."))
-                    .font(.dx(12)).foregroundStyle(Color.inkMuted)
             }
             .padding(20)
             .card()
             .padding(.top, 32)
         }
-        .onAppear {
-            name = store.user?.name ?? ""
-            phone = store.user?.phone ?? ""
-            email = store.user?.email ?? ""
+        .alert(t("Delete my account?"), isPresented: $asking) {
+            Button(t("Yes, delete my account"), role: .destructive) { remove() }
+            Button(t("Keep my account"), role: .cancel) {}
+        } message: {
+            Text(t("Your account will be closed now and you will not be able to sign in with it again."))
         }
     }
 
-    private var text: String {
-        [
-            "Account deletion request",
-            "Name: \(name.trimmingCharacters(in: .whitespaces))",
-            "Mobile: \(phone.trimmingCharacters(in: .whitespaces))",
-            email.trimmingCharacters(in: .whitespaces).isEmpty ? nil : "Email: \(email.trimmingCharacters(in: .whitespaces))",
-            reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : "Reason: \(reason.trimmingCharacters(in: .whitespacesAndNewlines))",
-            "I understand that deleting my account is permanent.",
-        ].compactMap { $0 }.joined(separator: "\n")
-    }
-
-    private func check() -> Bool {
-        if name.trimmingCharacters(in: .whitespaces).count < 2 || phone.filter(\.isNumber).count < 9 { error = t("Please enter your name and mobile number."); return false }
-        if !sure { error = t("Please confirm that you understand."); return false }
+    private func start() {
+        guard sure else { error = t("Please confirm that you understand."); return }
         error = ""
-        return true
+        asking = true
     }
 
-    private func byEmail() {
-        guard check() else { return }
-        var c = URLComponents()
-        c.scheme = "mailto"
-        c.path = AppConfig.Company.email
-        c.queryItems = [URLQueryItem(name: "subject", value: "Account deletion request"), URLQueryItem(name: "body", value: text)]
-        if let url = c.url { openURL(url) }
-    }
-
-    private func byWhatsApp() { if check() { openURL(AppConfig.whatsappLink(text)) } }
-
-    private func field(_ label: String, _ value: Binding<String>, placeholder: String = "", ltr: Bool = false, keyboard: UIKeyboardType = .default) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.dx(14, .medium)).foregroundStyle(Color.ink)
-            TextField(placeholder, text: value)
-                .keyboardType(keyboard).textInputAutocapitalization(ltr ? .never : .words).autocorrectionDisabled(ltr)
-                .multilineTextAlignment(ltr && I18n.shared.lang.isRTL ? .trailing : .leading)
-                .font(.dx(15)).padding(.horizontal, 16).frame(height: 48)
-                .background(RoundedRectangle(cornerRadius: 12).fill(.white)).overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.line))
+    /// Archives the account on the server (api/auth.ts "delete"), then signs out here (push token and session go).
+    private func remove() {
+        busy = true
+        Task { @MainActor in
+            do {
+                _ = try await API.post("auth", ["action": "delete"])
+                SupportChat.shared.clear()
+                router.paths = [:]
+                router.tab = .home
+                await store.signOut()
+            } catch {
+                self.error = (error as? AppError)?.message ?? t("Something went wrong. Please try again.")
+            }
+            busy = false
         }
     }
 }

@@ -1,5 +1,5 @@
-import { admin, anonClient, fail, json, TENANT_ID } from "./_lib.js";
-import { createCustomer, emailFor, normalizePhone, passwordFor } from "./_customer.js";
+import { admin, anonClient, fail, getCustomer, json, TENANT_ID } from "./_lib.js";
+import { archiveCustomer, createCustomer, emailFor, normalizePhone, passwordFor } from "./_customer.js";
 import { allowed, clientIp, record } from "./_ratelimit.js";
 import { checkWhatsAppCode, sendWhatsAppCode, whatsappOtpOn } from "./_whatsapp-otp.js";
 
@@ -15,6 +15,13 @@ const TOO_MANY = "Too many attempts. Please wait a few minutes and try again.";
 
 export async function POST(req: Request) {
   const { action, phone: raw, code, name } = await req.json().catch(() => ({}));
+  // "Delete my account" (in the app): archives the signed-in customer. Lives here because the Vercel project is at its function limit.
+  if (action === "delete") {
+    const me = await getCustomer(req);
+    if (!me) return fail("Please sign in again.", 401);
+    const done = await archiveCustomer(me);
+    return done.ok ? json({ ok: true }) : fail(done.error, 500);
+  }
   const phone = normalizePhone(raw);
   if (!phone) return fail("Enter a valid mobile number.");
 
@@ -42,7 +49,7 @@ export async function POST(req: Request) {
     return fail("Wrong code. Please try again.", 401);
   }
 
-  const { data: existing } = await admin().from("customers").select("id").eq("tenant_id", TENANT_ID).eq("phone", phone).maybeSingle();
+  const { data: existing } = await admin().from("customers").select("id").eq("tenant_id", TENANT_ID).eq("phone", phone).is("deleted_at", null).maybeSingle();
   if (!existing) {
     const fullName = String(name || "").trim();
     if (fullName.length < 2) return json({ needName: true });

@@ -1,19 +1,16 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Mail } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useStore } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { LangSelect } from "@/components/LangSelect";
-import { COMPANY, whatsappLink } from "@/config";
+import { COMPANY } from "@/config";
 import { LEGAL, type DocId } from "@/content/legal";
-import { BackBar, Button, Logo, Screen } from "@/components/ui";
+import { BackBar, Button, Logo, Screen, Sheet } from "@/components/ui";
+import { api } from "@/lib/supabase";
 
 // Terms, privacy policy and account deletion. They are public (no sign-in needed) so they can be linked from the app stores and the website.
-
-const WhatsAppIcon = () => (
-  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2c0 1.3.9 2.5 1 2.7.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z" /></svg>
-);
 
 const LINKS: { id: DocId; to: string; label: string }[] = [
   { id: "terms", to: "/terms", label: "Terms & conditions" },
@@ -80,48 +77,37 @@ export const Privacy = () => <Page id="privacy" />;
 
 export function DeleteAccount() {
   const { t } = useI18n();
-  const { user } = useStore();
-  const [name, setName] = useState(user?.name ?? "");
-  const [phone, setPhone] = useState(user?.phone ?? "");
-  const [email, setEmail] = useState(user?.email ?? "");
-  const [reason, setReason] = useState("");
+  const { user, signOut } = useStore();
   const [sure, setSure] = useState(false);
+  const [asking, setAsking] = useState(false); // second confirmation
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const text = [
-    "Account deletion request",
-    `Name: ${name.trim()}`,
-    `Mobile: ${phone.trim()}`,
-    email.trim() && `Email: ${email.trim()}`,
-    reason.trim() && `Reason: ${reason.trim()}`,
-    "I understand that deleting my account is permanent.",
-  ].filter(Boolean).join("\n");
-
-  const check = () => {
-    if (name.trim().length < 2 || phone.replace(/\D/g, "").length < 9) { setError(t("Please enter your name and mobile number.")); return false; }
-    if (!sure) { setError(t("Please confirm that you understand.")); return false; }
-    setError(""); return true;
+  const start = () => { if (!sure) { setError(t("Please confirm that you understand.")); return; } setError(""); setAsking(true); };
+  const remove = async () => {
+    setBusy(true); setError("");
+    try { await api("auth", { action: "delete" }); setAsking(false); await signOut(); }
+    catch (e) { setError((e as Error).message); setBusy(false); setAsking(false); }
   };
-  const byEmail = () => { if (check()) window.location.href = `mailto:${COMPANY.email}?subject=${encodeURIComponent("Account deletion request")}&body=${encodeURIComponent(text)}`; };
-  const byWhatsApp = () => { if (check()) window.open(whatsappLink(text), "_blank", "noopener"); };
 
-  const field = "h-12 w-full rounded-xl border border-line bg-white px-4 text-[15px] outline-none transition focus:border-brand/50 focus:shadow-[0_0_0_4px_rgb(var(--brand)/.12)]";
   return (
     <Page id="delete">
-      <form onSubmit={(e) => e.preventDefault()} className="mt-8 space-y-3 rounded-card border border-line bg-white p-5 shadow-card" noValidate>
-        <h2 className="text-lg font-semibold">{t("Your request")}</h2>
-        <label className="block text-sm font-medium">{t("Full name")}<input className={`${field} mt-1`} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>
-        <label className="block text-sm font-medium">{t("Mobile number")}<input dir="ltr" inputMode="tel" className={`${field} mt-1 rtl:text-end`} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+971 50 123 4567" autoComplete="tel" /></label>
-        <label className="block text-sm font-medium">{t("Email (optional)")}<input dir="ltr" type="email" className={`${field} mt-1 rtl:text-end`} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></label>
-        <label className="block text-sm font-medium">{t("Reason (optional)")}<textarea className={`${field} mt-1 h-24 py-3`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></label>
-        <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-4 w-4 accent-[rgb(var(--brand))]" checked={sure} onChange={(e) => setSure(e.target.checked)} />{t("I understand that deleting my account is permanent.")}</label>
-        {error && <p role="alert" className="text-sm font-medium text-danger">{error}</p>}
-        <div className="grid gap-3 pt-1 sm:grid-cols-2">
-          <Button size="lg" onClick={byEmail}><Mail className="h-5 w-5" /> {t("Send by email")}</Button>
-          <Button size="lg" variant="soft" onClick={byWhatsApp}><WhatsAppIcon /> {t("Send by WhatsApp")}</Button>
+      {user ? (
+        <div className="mt-8 space-y-3 rounded-card border border-line bg-white p-5 shadow-card">
+          <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-4 w-4 accent-[rgb(var(--brand))]" checked={sure} onChange={(e) => setSure(e.target.checked)} />{t("I understand that deleting my account is permanent.")}</label>
+          {error && <p role="alert" className="text-sm font-medium text-danger">{error}</p>}
+          <Button size="lg" variant="danger" className="w-full" onClick={start}><Trash2 className="h-5 w-5" /> {t("Delete my account")}</Button>
         </div>
-        <p className="text-xs text-ink-muted">{t("This opens your email app or WhatsApp with the request ready to send. We reply from the same channel.")}</p>
-      </form>
+      ) : (
+        <p className="mt-8 rounded-card border border-line bg-white p-5 text-sm shadow-card">{t("Sign in to the app with your mobile number, then open this page to delete your account.")}</p>
+      )}
+      <Sheet open={asking} onClose={() => !busy && setAsking(false)} title={t("Delete my account?")}>
+        <p className="text-sm text-ink-muted">{t("Your account will be closed now and you will not be able to sign in with it again.")}</p>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <Button size="lg" variant="danger" disabled={busy} onClick={remove}>{busy ? t("Deleting…") : t("Yes, delete my account")}</Button>
+          <Button size="lg" variant="ghost" disabled={busy} onClick={() => setAsking(false)}>{t("Keep my account")}</Button>
+        </div>
+      </Sheet>
     </Page>
   );
 }

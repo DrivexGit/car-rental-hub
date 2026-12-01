@@ -21,7 +21,7 @@ export async function getCustomer(req: Request): Promise<Customer | null> {
   if (!token) return null;
   const { data } = await admin().auth.getUser(token);
   if (!data.user) return null;
-  const { data: c } = await admin().from("customers").select("*").eq("id", data.user.id).maybeSingle();
+  const { data: c } = await admin().from("customers").select("*").eq("id", data.user.id).is("deleted_at", null).maybeSingle();
   return c as Customer | null;
 }
 
