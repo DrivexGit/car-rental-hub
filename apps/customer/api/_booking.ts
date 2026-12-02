@@ -45,8 +45,14 @@ export async function quoteBooking(tenantId: string, input: BookingInput): Promi
   const db = admin();
   const { data: cars } = await db.from("vehicles").select("id,make,model,plate_number,daily_price,weekly_price,monthly_price,status")
     .eq("tenant_id", tenantId).eq("is_active", true).not("status", "in", "(maintenance,unavailable)");
-  const units = (cars ?? []).filter((c) => slug(c.make, c.model) === modelId);
-  if (!units.length) return no("This car is no longer available.");
+  // the app sends the model's id (toyota-fortuner); the WhatsApp assistant sometimes sends its name (Toyota Fortuner)
+  const asId = String(modelId ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  let units = (cars ?? []).filter((c) => slug(c.make, c.model) === modelId || slug(c.make, c.model) === asId);
+  if (!units.length) { // "fortuner": the model alone, when only one make has it
+    const byModel = (cars ?? []).filter((c) => slug("", c.model) === asId);
+    if (new Set(byModel.map((c) => slug(c.make, c.model))).size === 1) units = byModel;
+  }
+  if (!units.length) return no(input.source === "whatsapp" ? `Unknown car "${modelId}". Use a modelId exactly as search_cars returns it (e.g. toyota-fortuner).` : "This car is no longer available.");
   const busy = await busyIds(start.toISOString(), end.toISOString());
   const car = units.find((c) => !busy.has(c.id));
   if (!car) return no("This car is booked for those dates. Please pick other dates.", 409);
@@ -63,7 +69,7 @@ export async function quoteBooking(tenantId: string, input: BookingInput): Promi
     ...ex.map((id) => ({ description: EXTRA_LABELS[id], amount: extraCost(id, { base, period: period as Period, qty: n }) })),
   ];
   return {
-    ok: true, modelId, car: { id: car.id, make: car.make, model: car.model }, period: period as Period, qty: n, days,
+    ok: true, modelId: slug(car.make, car.model), car: { id: car.id, make: car.make, model: car.model }, period: period as Period, qty: n, days,
     start: start.toISOString(), end: end.toISOString(), extras: ex, unit, discountPct: off, base, vat: price.vat, total: price.total, lines,
   };
 }

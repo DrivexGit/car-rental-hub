@@ -38,14 +38,20 @@ export async function sendWhatsAppCode(phone: string): Promise<boolean> {
   return res.ok;
 }
 
-/** True when the code matches the latest unexpired code for this number. A wrong try counts; after five the code is dead. */
-export async function checkWhatsAppCode(phone: string, code: string): Promise<boolean> {
+/** True when the code matches the latest unexpired code for this number. A wrong try counts; after five the code is dead.
+ *  consume=false keeps a right code for one more step (a new customer still has to give their name). */
+export async function checkWhatsAppCode(phone: string, code: string, consume = true): Promise<boolean> {
   const db = admin();
   const { data: row } = await db.from("otp_codes").select("id,code_hash,attempts,expires_at").eq("phone", phone).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!row || new Date(row.expires_at).getTime() < Date.now() || row.attempts >= MAX_TRIES) return false;
   const a = Buffer.from(row.code_hash), b = Buffer.from(hash(phone, String(code)));
   const ok = a.length === b.length && timingSafeEqual(a, b);
-  if (ok) await db.from("otp_codes").delete().eq("id", row.id);
-  else await db.from("otp_codes").update({ attempts: row.attempts + 1 }).eq("id", row.id);
+  if (ok && consume) await db.from("otp_codes").delete().eq("id", row.id);
+  else if (!ok) await db.from("otp_codes").update({ attempts: row.attempts + 1 }).eq("id", row.id);
   return ok;
+}
+
+/** Ends this number's code once it has been used to sign in. */
+export async function useUpWhatsAppCode(phone: string) {
+  await admin().from("otp_codes").delete().eq("phone", phone);
 }

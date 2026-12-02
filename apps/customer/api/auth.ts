@@ -1,7 +1,7 @@
 import { admin, anonClient, fail, getCustomer, json, TENANT_ID } from "./_lib.js";
 import { archiveCustomer, createCustomer, emailFor, normalizePhone, passwordFor } from "./_customer.js";
 import { allowed, clientIp, record } from "./_ratelimit.js";
-import { checkWhatsAppCode, sendWhatsAppCode, whatsappOtpOn } from "./_whatsapp-otp.js";
+import { checkWhatsAppCode, sendWhatsAppCode, useUpWhatsAppCode, whatsappOtpOn } from "./_whatsapp-otp.js";
 
 // Phone sign-in. Each customer is a Supabase auth user with a hidden email + server-derived password,
 // so the app gets a normal Supabase session and RLS works.
@@ -43,7 +43,8 @@ export async function POST(req: Request) {
   if (action !== "verify") return fail("Unknown action");
   // Wrong guesses are limited, so a 6-digit code cannot be brute forced.
   if (!(await allowed("verify_fail", who, { phone: [5, 10], ip: [30, 60] }))) return fail(TOO_MANY, 429);
-  const valid = isReview(phone) ? String(code) === process.env.REVIEW_CODE : whatsappOtpOn() ? await checkWhatsAppCode(phone, String(code)) : String(code) === (process.env.OTP_TEST_CODE || "");
+  // the code is used up only after sign-in: a new customer sends the same code again with their name
+  const valid = isReview(phone) ? String(code) === process.env.REVIEW_CODE : whatsappOtpOn() ? await checkWhatsAppCode(phone, String(code), false) : String(code) === (process.env.OTP_TEST_CODE || "");
   if (!valid) {
     await record("verify_fail", who);
     return fail("Wrong code. Please try again.", 401);
@@ -59,5 +60,6 @@ export async function POST(req: Request) {
 
   const { data, error } = await anonClient().auth.signInWithPassword({ email: emailFor(phone), password: passwordFor(phone) });
   if (error || !data.session) return fail("Sign-in failed.", 500);
+  if (whatsappOtpOn() && !isReview(phone)) await useUpWhatsAppCode(phone);
   return json({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
 }
