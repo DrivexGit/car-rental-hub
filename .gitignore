@@ -34,3 +34,6 @@ docs/customer-app/ui/
 # Supabase CLI cache
 supabase/.temp/
 .vercel
+
+# customer import logs (scripts/import-customers.mjs): phone numbers and ids
+scripts/.import-logs/
