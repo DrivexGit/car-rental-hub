@@ -17,8 +17,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export type DocCheck = { status?: string; reason?: string; checked?: boolean; error?: string; code?: number };
 
 /** Runs the AI check on one of this customer's documents. Used by the app (api/doc-check.ts) and the WhatsApp assistant. */
-export async function checkDocument(me: Customer, documentId: string): Promise<DocCheck> {
-
+/** `timeoutMs` caps the AI call (the WhatsApp assistant passes what is left of its time budget). */
+export async function checkDocument(me: Customer, documentId: string, timeoutMs = 20_000): Promise<DocCheck> {
   const db = admin();
   const { data: doc } = await db.from("customer_documents").select("*").eq("id", documentId).maybeSingle();
   if (!doc || doc.lead_id !== me.lead_id || doc.tenant_id !== me.tenant_id) return { error: "Document not found.", code: 404 };
@@ -44,7 +44,7 @@ export async function checkDocument(me: Customer, documentId: string): Promise<D
         model: process.env.AI_MODEL || "gpt-4.1-mini", temperature: 0, response_format: { type: "json_object" },
         messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: image } }] }],
       }),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const data = await r.json();
     ai = JSON.parse(data?.choices?.[0]?.message?.content ?? "null");

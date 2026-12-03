@@ -4,7 +4,7 @@ import { createServer } from "vite";
 
 Object.assign(process.env, {
   SUPABASE_URL: "https://fake.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "service", VITE_SUPABASE_ANON_KEY: "anon",
-  TENANT_ID: "t", AUTH_SECRET: "secret", OTP_TEST_CODE: "123456", REVIEW_PHONE: "+971500000001", REVIEW_CODE: "246810",
+  TENANT_ID: "t", AUTH_SECRET: "secret", OTP_TEST_CODE: "123456", ALLOW_TEST_OTP: "1", REVIEW_PHONE: "+971500000001", REVIEW_CODE: "246810",
 });
 
 const rows = [];

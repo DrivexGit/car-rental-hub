@@ -44,7 +44,7 @@ Vercel project `drivex-customer`, production env:
 
 - `WA_AI_ENABLED=true` (the switch; without it the webhook only saves messages, as before)
 - already there: `AI_API_KEY`, `AI_MODEL` (DriveX's own OpenAI key), `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`
-- optional: `WA_AI_MODEL` (another model for WhatsApp only), `WA_AI_DAILY_CAP` (default 1500 replies/day), `APP_URL` (default `https://app.drivex.ae`)
+- optional: `WA_AI_MODEL` (another model for WhatsApp only), `WA_AI_DAILY_CAP` (default 1500 replies/day), `APP_URL` (default `https://app.drivex.ae`), `WA_SECOND_HOURLY_CAP` (default 120 model second opinions per hour in the whole tenant; 6 per customer per hour is fixed in code)
 - checked on 26 Nov 2026: all the required ones are set on production (`WA_AI_ENABLED` is not)
 
 Then deploy the customer app. No database migration is needed. The n8n workflow stays off.
@@ -58,3 +58,10 @@ Then deploy the customer app. No database migration is needed. The n8n workflow 
 - The functions run in `iad1` and Supabase is in `ap-south-1`, so each database call is slow; moving the function region near the database would speed replies up.
 - Stripe payment pages now expire after 31 minutes (also in the app), so an old link in a chat cannot be paid next to a newer one.
 - Changing or cancelling an existing booking is handed to a person.
+
+## Emergency detection (round 7): lists + safety net + the model's second opinion
+
+1. Word lists (`emergencyLevel` in `api/_wa-lang.ts`) decide the clear cases: a real report is `hard`, a plain sales or policy question or a denial ("accident free") is `null`.
+2. Safety net (`safetyLevel`): any message with a danger word (broad vocabulary, typos, five languages) that the lists left at `null` is lifted to at least `soft` (staff are told, no pause, no 999). It stays `null` only when it is plainly a sales question (a real question mark with history in it, or an insurance question that starts as a question ("does insurance cover ...?"), or an "if" right in front of the word, and no "my / me / now / I did") or the word is denied right next to it.
+3. Second opinion (`api/_wa-second.ts`): only for a `soft` message with a danger word. One short call (3 seconds, no tools, strict JSON `emergency | sales | unclear`) to the same model and gateway as the assistant (`AI_API_KEY`, `AI_BASE_URL`, `WA_AI_MODEL`). The customer's text is sent as a JSON field. `emergency` raises the level to `hard`; anything else (sales, unclear, error, timeout, invalid answer, cap) leaves it where it was: the model can only raise. Caps per hour: 6 per customer, `WA_SECOND_HOURLY_CAP` per tenant, counted on the inbound message row (`detected_intent = second:...`). Logs hold only the verdict.
+4. A customer who is exempt from the staff-webhook flood ceiling has a reservation or has signed in with a confirmed code; a customers row made by the assistant, or a document, does not count.

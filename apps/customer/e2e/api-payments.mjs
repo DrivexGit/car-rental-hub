@@ -5,7 +5,7 @@ import { createHmac } from "node:crypto";
 
 Object.assign(process.env, {
   SUPABASE_URL: "https://fake.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "service", VITE_SUPABASE_ANON_KEY: "anon",
-  TENANT_ID: "t", AUTH_SECRET: "secret", OTP_TEST_CODE: "000000",
+  TENANT_ID: "t", AUTH_SECRET: "secret", OTP_TEST_CODE: "000000", ALLOW_TEST_OTP: "1",
 });
 delete process.env.STRIPE_SECRET_KEY; delete process.env.ZIINA_API_KEY; delete process.env.ALLOW_TEST_PAYMENTS;
 delete process.env.STRIPE_WEBHOOK_SECRET; delete process.env.WHATSAPP_TOKEN; delete process.env.WHATSAPP_PHONE_NUMBER_ID; delete process.env.WHATSAPP_OTP_TEMPLATE;
@@ -91,7 +91,7 @@ globalThis.fetch = async (input, init = {}) => {
     if (req.method === "DELETE") {
       const hit = match(rows, u);
       for (const r of hit) rows.splice(rows.indexOf(r), 1);
-      return json(204);
+      return sendRep ? json(200, hit) : json(204); // like PostgREST: the deleted rows come back only with Prefer: return=representation
     }
     let list = match(rows, u);
     const order = u.searchParams.get("order");

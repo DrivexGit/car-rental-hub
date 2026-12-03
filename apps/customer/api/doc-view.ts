@@ -1,11 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { admin, fail, getCustomer, json } from "./_lib.js";
 import { allowed, clientIp, record } from "./_ratelimit.js";
-import { checkWhatsAppCode, sendWhatsAppCode, whatsappOtpOn } from "./_whatsapp-otp.js";
+import { checkWhatsAppCode, sameCode, sendWhatsAppCode, testCodeAllowed, whatsappOtpOn } from "./_whatsapp-otp.js";
 
 // Viewing an approved document again needs a code sent to the customer's number (WhatsApp, same as sign-in), so a lost or
 // lent phone cannot show the documents. Only this view is gated: the documents screen and uploads work as before.
-//   send:   sends the code (when WhatsApp is off, the test code OTP_TEST_CODE is used, as at sign-in)
+//   send:   sends the code (when WhatsApp is off, the test code OTP_TEST_CODE works in development only, as at sign-in; elsewhere this view is not available)
 //   unlock: checks the code and returns a token that is good for five minutes. The app keeps it in memory only.
 //   view:   with a valid token, returns a link to the file that expires in 60 seconds.
 
@@ -40,13 +40,15 @@ export async function POST(req: Request) {
       if (!sent) return fail("We could not send the code on WhatsApp. Please try again.", 502);
       return json({ ok: true, testMode: false });
     }
+    if (!testCodeAllowed()) return fail("Codes are not available right now. Please try again later.", 503);
     return json({ ok: true, testMode: true });
   }
 
   if (body.action === "unlock") {
     if (!(await allowed("verify_fail", who, { phone: [5, 10], ip: [30, 60] }))) return fail("Too many attempts. Please wait a few minutes and try again.", 429);
     const code = String(body.code ?? "");
-    const valid = whatsappOtpOn() ? await checkWhatsAppCode(me.phone, code) : code === (process.env.OTP_TEST_CODE || "");
+    // an empty code never matches; the test code only in development
+    const valid = !code.trim() ? false : whatsappOtpOn() ? await checkWhatsAppCode(me.phone, code) : testCodeAllowed() && !!process.env.OTP_TEST_CODE && sameCode(code, process.env.OTP_TEST_CODE);
     if (!valid) {
       await record("verify_fail", who);
       return fail("Wrong code. Please try again.", 401);

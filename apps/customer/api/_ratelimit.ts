@@ -30,13 +30,22 @@ export async function allowed(kind: Kind, who: Who, limits: Limits): Promise<boo
   }
 }
 
-export async function record(kind: Kind, who: Who) {
+/** Writes one attempt and returns its id (null if it could not be written), so the caller can take it back with `forget`. */
+export async function record(kind: Kind, who: Who): Promise<string | null> {
   try {
-    await admin().from("auth_attempts").insert({ kind, phone: who.phone ?? null, ip: who.ip ?? null });
+    const { data } = await admin().from("auth_attempts").insert({ kind, phone: who.phone ?? null, ip: who.ip ?? null }).select("id").maybeSingle();
     // Keep the table small: rows older than a day are of no use to any window.
     // The builder only sends the request when thenned, so do not just void it.
     admin().from("auth_attempts").delete().lt("created_at", new Date(Date.now() - 86400000).toISOString()).then(() => {}, () => {});
+    return data?.id ?? null;
   } catch (e) {
     console.error("could not record auth attempt", e);
+    return null;
   }
+}
+
+/** Takes one recorded attempt back (a correct review code is not a wrong guess). */
+export async function forget(id: string | null) {
+  if (!id) return;
+  try { await admin().from("auth_attempts").delete().eq("id", id); } catch (e) { console.error("could not remove auth attempt", e); }
 }

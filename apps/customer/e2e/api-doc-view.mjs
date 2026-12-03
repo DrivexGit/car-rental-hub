@@ -3,7 +3,7 @@
 import { createHmac } from "node:crypto";
 import { createServer } from "vite";
 
-Object.assign(process.env, { SUPABASE_URL: "https://fake.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "service", VITE_SUPABASE_ANON_KEY: "anon", TENANT_ID: "t1", AUTH_SECRET: "s", OTP_TEST_CODE: "123456" });
+Object.assign(process.env, { SUPABASE_URL: "https://fake.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "service", VITE_SUPABASE_ANON_KEY: "anon", TENANT_ID: "t1", AUTH_SECRET: "s", OTP_TEST_CODE: "123456", ALLOW_TEST_OTP: "1" });
 delete process.env.WHATSAPP_TOKEN; delete process.env.WHATSAPP_PHONE_NUMBER_ID; delete process.env.WHATSAPP_OTP_TEMPLATE;
 
 const CUSTOMER = { id: "c1", tenant_id: "t1", lead_id: "lead1", phone: "+971501234567", full_name: "Test Customer", email: "t@example.com" };
@@ -81,6 +81,17 @@ let token;
 
 { const r = await call({ action: "nope" });
   check("unknown action is refused", r.status === 400, JSON.stringify(r.body)); }
+
+// round 3: the test code only where testCodeAllowed(); an empty code never opens a document
+{ const env = (o) => { for (const [k, v] of Object.entries(o)) { if (v === null) delete process.env[k]; else process.env[k] = v; } };
+  env({ OTP_TEST_CODE: "", ALLOW_TEST_OTP: "1" });
+  check("OTP off, no OTP_TEST_CODE set: an empty code is refused", (await call({ action: "unlock", code: "" })).status === 401 && (await call({ action: "unlock" })).status === 401);
+  env({ OTP_TEST_CODE: "123456", ALLOW_TEST_OTP: null });
+  check("self-hosted without ALLOW_TEST_OTP: send is 503 and the test code does not unlock", (await call({ action: "send" })).status === 503 && (await call({ action: "unlock", code: "123456" })).status === 401);
+  env({ ALLOW_TEST_OTP: "1", VERCEL: "1", VERCEL_ENV: "production" });
+  check("Vercel production, WhatsApp off: send is 503 and the test code does not unlock", (await call({ action: "send" })).status === 503 && (await call({ action: "unlock", code: "123456" })).status === 401);
+  env({ VERCEL: null, VERCEL_ENV: null });
+  check("laptop with ALLOW_TEST_OTP=1: the test code still unlocks", (await call({ action: "unlock", code: "123456" })).status === 200); }
 
 const failed = results.filter((x) => !x.pass);
 for (const x of results) console.log(`${x.pass ? "PASS" : "FAIL"}  ${x.name}${x.pass ? "" : "  -> " + x.extra}`);

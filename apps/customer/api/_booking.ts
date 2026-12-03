@@ -20,6 +20,10 @@ export type Quote = {
 
 const no = (error: string, status = 400): Fail => ({ ok: false, error, status });
 
+/** 31 to 59 days is neither a month nor a whole number of months: the price is given by a colleague, never rounded by the assistant. */
+export const isLongStay = (days: number) => days > 30 && days < 60;
+export const LONG_STAY_ERROR = "Rentals of 31 to 59 days are priced by a colleague.";
+
 /** Checks period, length and pickup date without reading anything. */
 export function checkBookingInput(input: BookingInput) {
   const { period, qty, pickup, extras = [], pickupTime } = input;
@@ -30,6 +34,7 @@ export function checkBookingInput(input: BookingInput) {
   const start = new Date(`${pickup}T${time}:00+04:00`);
   if (isNaN(+start) || start.getTime() < Date.now() - 86400000) return no("Choose a pickup date from today.");
   const days = PERIOD_DAYS[period as Period] * n;
+  if (input.source === "whatsapp" && isLongStay(days)) return no(LONG_STAY_ERROR, 409); // the app shows its own price; the assistant must not quote it
   const end = new Date(start.getTime() + days * 86400000);
   const ex = [...new Set(Array.isArray(extras) ? (extras as unknown[]).filter((e): e is string => typeof e === "string" && isExtra(e)) : [])];
   return { ok: true as const, n, start, end, days, ex };

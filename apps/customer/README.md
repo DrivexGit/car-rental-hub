@@ -31,7 +31,7 @@ Car photos are static assets keyed by make-model (`public/cars/<make-model>.webp
 Env: see `.env.example`. Deploy: `./deploy.sh` (Kamyar's Vercel, project `drivex-customer`).
 
 ## Still in test mode
-- **SMS:** no provider yet → the code is `OTP_TEST_CODE` (shown on screen). Anyone who knows a phone number can sign in as it — fine for testing, must be replaced before real customers.
+- **Sign-in codes:** sent by WhatsApp once `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_OTP_TEMPLATE` are set. Without them there are no sign-in codes on Vercel Production or Preview (the server answers 503). `OTP_TEST_CODE` works only on a laptop (`vercel dev`, or `npm run dev` with `ALLOW_TEST_OTP=1` in `.env.local`) and `deploy.sh` never sends it to Vercel. Remove `OTP_TEST_CODE` from Vercel Production and Preview.
 - **Payments:** no `ZIINA_API_KEY` → payments are marked paid without charging.
 - **AI:** needs credit on the OpenAI account; urgent detection works without it.
 - Fines/Salik and partner offers are entered by staff (no admin screen yet — insert in Supabase for now).

@@ -61,8 +61,8 @@ globalThis.fetch = async (input, init = {}) => {
   }
   if (u.hostname === "graph.facebook.com") {
     if (req.method === "POST") { sent.push(await req.json()); return j(200, { messages: [{ id: "wamid.out" + sent.length }] }); }
+    if (u.pathname.endsWith("/file/MEDIA1")) return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46]), { status: 200 });
     if (u.pathname.endsWith("/MEDIA1")) return j(200, { url: "https://graph.facebook.com/file/MEDIA1", mime_type: "image/jpeg" });
-    if (u.pathname.endsWith("/file/MEDIA1")) return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
     return j(404, {});
   }
   if (!u.hostname.endsWith("fake.supabase.co")) return realFetch(input, init);
@@ -238,7 +238,7 @@ const Q = { modelId: "toyota-fortuner", period: "daily", qty: 3, pickup_date: to
 // 7d. a "thanks" answered in parallel with the booking must not bring the used quote back
 { T.reservations = []; T.invoices = []; T.invoice_items = [];
   script = [call("quote", Q), text("Sending the summary.")];
-  await say("another one");
+  await say("another Fortuner booking");
   script = [call("create_booking"), text("Booked."), text("You're welcome.")];
   await Promise.all([say("yes"), say("thanks")]);
   script = [call("create_booking"), text("?")];
@@ -287,7 +287,8 @@ const Q = { modelId: "toyota-fortuner", period: "daily", qty: 3, pickup_date: to
   T.conversation_states[0].handoff_needed = false; T.leads[0].current_stage = "new_lead"; delete T.conversation_states[0].collected_fields.handoff_at; }
 
 // 10. AI down -> a polite fallback and a staff alert, webhook still 200
-{ script = ["ERROR", "ERROR"]; // one retry, then give up
+{ T.notifications.length = 0; for (const st of T.conversation_states) for (const k of Object.keys(st.collected_fields ?? {})) if (k.startsWith("alert_")) delete st.collected_fields[k]; // a new hour: the earlier hand-offs above used this customer's alert slots
+  script = ["ERROR", "ERROR"]; // one retry, then give up
   const status = await say("hello");
   check("AI down -> webhook still 200", status === 200);
   check("AI down -> fallback reply sent", /colleague/.test(sent.at(-1)?.text?.body ?? ""));
