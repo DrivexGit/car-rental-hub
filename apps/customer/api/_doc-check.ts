@@ -12,7 +12,11 @@ const WANTED: Record<string, string> = {
   visa: "residence visa",
 };
 
+const TYPES: Record<string, string[]> = { id_card: ["emirates_id", "passport"], passport: ["passport"], driving_license: ["driving_license"], visa: ["visa"] };
+
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// Foreign licences may carry Persian (13xx/14xx) or Hijri (14xx) dates. Only a plausible Gregorian year is trusted; anything else is ignored, never "expired".
+const GREGORIAN_YEAR = (d: string) => { const y = +d.slice(0, 4); return y >= 2000 && y <= 2100; };
 
 export type DocCheck = { status?: string; reason?: string; checked?: boolean; error?: string; code?: number };
 
@@ -30,10 +34,13 @@ export async function checkDocument(me: Customer, documentId: string, timeoutMs 
   const image = `data:${doc.mime_type};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
 
   const expected = WANTED[doc.document_type] ?? "document";
-  const prompt = `This is a customer's ${expected} for a car rental in Dubai. Reply with JSON only: ` +
+  const prompt = `This is a customer's ${expected}, for a car rental company to check. It may be issued by any country. Reply with JSON only: ` +
     `{"type": "emirates_id" | "passport" | "driving_license" | "visa" | "other", "name": string | null, "number": string | null, ` +
     `"expiry": "YYYY-MM-DD" | null, "readable": boolean, "matches_expected": boolean}. ` +
-    `"readable" is false if the picture is blurred, cut off or too dark to read the main details. "matches_expected" is false if it is not a ${expected}. ` +
+    `"readable" is false if the picture is blurred, cut off or too dark to read the main details. "matches_expected" is false only if the document ` +
+    `is not a ${expected} (any issuing country is fine, including a foreign driving licence). ` +
+    `"expiry" must be a Gregorian date: if the document uses a Persian (Solar Hijri) or Hijri date, or you are unsure of the calendar, return null. ` +
+    `Text may be in any script (Arabic, Persian, etc.): judge legibility, not language. ` +
     `Do not guess details you cannot read.`;
   let ai: any;
   try {
@@ -52,10 +59,12 @@ export async function checkDocument(me: Customer, documentId: string, timeoutMs 
   if (!ai || typeof ai !== "object") return { status: "pending", checked: false };
 
   const today = new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10); // UAE date
-  const expiry = typeof ai.expiry === "string" && DATE.test(ai.expiry) ? ai.expiry : null;
+  const expiry = typeof ai.expiry === "string" && DATE.test(ai.expiry) && GREGORIAN_YEAR(ai.expiry) ? ai.expiry : null;
   const problems: string[] = [];
   if (ai.readable === false) problems.push("The picture is not clear enough to read. Please upload a clearer photo.");
-  if (ai.matches_expected === false) problems.push(`This does not look like your ${expected}. Please upload the right document.`);
+  const allowed = TYPES[doc.document_type];
+  const wrongType = allowed && typeof ai.type === "string" && ai.type !== "other" && !allowed.includes(ai.type); // the model named a different document
+  if (ai.matches_expected === false || wrongType) problems.push(`This does not look like your ${expected}. Please upload the right document.`);
   if (expiry && expiry < today) problems.push(`This document expired on ${expiry}. Please upload a valid one.`);
   const status = problems.length ? "rejected" : "pending";
   const reason = problems.join(" ");

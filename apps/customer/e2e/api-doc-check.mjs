@@ -47,6 +47,14 @@ state.ai = { type: "driving_license", name: "Test", number: "123", expiry: today
 { const r = await run("d1");
   check("a clear, valid licence stays pending for a person", r.status === 200 && r.body.status === "pending" && r.body.checked === true && state.updates.length === 1 && state.updates[0].verification_status === "pending" && state.notes.length === 0, JSON.stringify(r.body)); }
 
+// A foreign licence with a Persian or Hijri date must never be called expired.
+for (const odd of ["1405-03-01", "1447-06-01"]) {
+  state.ai = { type: "driving_license", name: "Test", number: "1", expiry: odd, readable: true, matches_expected: true };
+  const r = await run("d1");
+  check(`non-Gregorian expiry ${odd} is ignored, not "expired"`, r.body.status === "pending" && state.updates[0]?.expires_at === null, JSON.stringify(r.body));
+}
+state.ai = { type: "driving_license", name: "Test", number: "123", expiry: today, readable: true, matches_expected: true };
+
 state.ai = { ...state.ai, expiry: "2020-01-01" };
 { const r = await run("d1");
   check("an expired licence is rejected with the date, and staff are told", r.body.status === "rejected" && /expired on 2020-01-01/.test(r.body.reason) && state.updates[0].verification_status === "rejected" && state.notes[0]?.audience === "staff", JSON.stringify(r.body)); }
@@ -58,6 +66,10 @@ state.ai = { ...state.ai, expiry: today, readable: false };
 state.ai = { ...state.ai, readable: true, matches_expected: false };
 { const r = await run("d1");
   check("the wrong document is rejected", r.body.status === "rejected" && /does not look like your driving licence/.test(r.body.reason), JSON.stringify(r.body)); }
+
+state.ai = { ...state.ai, type: "passport", matches_expected: true };
+{ const r = await run("d1");
+  check("a passport the model wrongly calls a match is still rejected", r.body.status === "rejected", JSON.stringify(r.body)); }
 
 state.aiDown = true;
 { const r = await run("d1");
