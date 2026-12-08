@@ -449,7 +449,17 @@ const tools: Record<string, (c: Ctx, a: any) => Promise<string>> = {
     const { data: row, error } = await db().from("customer_documents").insert({
       lead_id: me.lead_id, tenant_id: me.tenant_id, document_type: a.type, storage_bucket: "customer-documents", storage_path: path,
       file_name: safeFileName(msg.document?.filename, `${a.type}.${ext}`), mime_type: real, file_size: file.bytes.length, uploaded_by: "customer", verification_status: "pending",
+      wa_media_id: mediaId,
     }).select("id").single();
+    // two webhook calls racing on the same message (a Meta retry, or two messages in one batch) can both pass the
+    // in-memory "not yet saved" check above; the database's unique (lead_id, wa_media_id) index catches the second
+    // one (Postgres 23505) instead of filing a duplicate document.
+    if (error?.code === "23505") {
+      const { data: existing } = await db().from("customer_documents").select("id").eq("lead_id", me.lead_id).eq("wa_media_id", mediaId).maybeSingle();
+      c.state.saved_media = [...saved, mediaId].slice(-20);
+      if (!existing) return ok({ error: error.message });
+      return ok({ saved: a.type, status: "pending", note: "Already saved from an earlier reply. Do not save it again." });
+    }
     if (error) return ok({ error: error.message });
     c.state.saved_media = [...saved, mediaId].slice(-20); // only a stored file counts as saved, so a failed one can be sent again
     const checkMs = Math.min(15_000, c.deadline - Date.now() - 10_000); // the model still needs ~10 s after this to write the reply; with less, no AI check: it just waits for staff
