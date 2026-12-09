@@ -30,7 +30,7 @@ export const aiEnabled = () => process.env.WA_AI_ENABLED === "true" && !!process
 type Lead = { id: string; full_name: string | null; current_stage: string | null };
 type Ctx = { lead: Lead; phone: string; waName: string | null; inboundId: string; inbound: any; state: any; customer: Customer | null; sent: string[];
   deadline: number; lang: Script; chat: string; urgent?: boolean; invoiceNumber?: string; payLater?: boolean; newReservationId?: string;
-  staffPause?: boolean; longStayDays?: number; assist?: boolean };
+  staffPause?: boolean; longStayDays?: number; assist?: boolean; lastPaymentLink?: string };
 
 // What a booking status means for the customer (read fresh from the database, never from what the assistant said before).
 const MEANING: Record<string, string> = { pending: "waiting for payment, NOT confirmed yet", confirmed: "confirmed", active: "car is with the customer now", completed: "finished", cancelled: "cancelled" };
@@ -521,7 +521,7 @@ const tools: Record<string, (c: Ctx, a: any) => Promise<string>> = {
       if (res?.status === "confirmed") return ok({ pay_later: true, invoice_number: inv.number, amount: inv.amount, note: "This booking is confirmed and billed at month end. There is no payment link; do not send one." });
     }
     const appLink = `${APP_URL()}/bookings${inv.reservation_id ? `/${inv.reservation_id}` : ""}`;
-    if (!process.env.STRIPE_SECRET_KEY) return ok({ invoice_number: inv.number, amount: inv.amount, link: appLink, how: "Open the link, sign in with this WhatsApp number and tap Pay now." });
+    if (!process.env.STRIPE_SECRET_KEY) { c.lastPaymentLink = appLink; return ok({ invoice_number: inv.number, amount: inv.amount, link: appLink, how: "Open the link, sign in with this WhatsApp number and tap Pay now." }); }
     const { data: open } = await db().from("payments").select("id").eq("invoice_id", inv.id).eq("status", "pending").gte("created_at", new Date(Date.now() - PAY_LOCK_MS).toISOString()).limit(1);
     if (open?.length) return ok({ invoice_number: inv.number, amount: inv.amount, note: "A payment link was sent in the last 30 minutes. Ask them to use that link; a new one can be sent after it expires." });
     const due = await remainingDue(inv.id, inv.amount);
@@ -531,9 +531,11 @@ const tools: Record<string, (c: Ctx, a: any) => Promise<string>> = {
       const back = `${appLink}?payment=${pay!.id}`;
       const s = await createCheckout({ paymentId: pay!.id, invoiceNumber: inv.number, amount: due, successUrl: back, cancelUrl: back });
       await db().from("payments").update({ provider_ref: s.id }).eq("id", pay!.id);
+      c.lastPaymentLink = s.url; // the model sometimes retypes this long, opaque URL instead of copying it; the reply is checked against this exact value below
       return ok({ invoice_number: inv.number, amount: due, currency: "AED", link: s.url, valid_minutes: 30 });
     } catch {
       await db().from("payments").update({ status: "failed" }).eq("id", pay!.id);
+      c.lastPaymentLink = appLink;
       return ok({ invoice_number: inv.number, amount: due, link: appLink, how: "The card page failed; they can pay in the app with Pay now." });
     }
   },
@@ -827,9 +829,13 @@ export async function replyOnWhatsApp(lead: Lead, number: string, waName: string
       reply = reply.replace(/\[(payment )?link( sent)?\]/gi, "").trim();
       if (ctx.payLater) reply = reply.replace(/https?:\/\/(?:checkout|buy)\.stripe\.com\S*/gi, "").trim();
       else {
-        if (!/https?:\/\//.test(reply)) {
-          const p = JSON.parse(await tools.payment_link(ctx, { invoice_number: ctx.invoiceNumber }).catch(() => "{}"));
-          if (p.link) reply = `${reply}\n\n${p.link}`.trim();
+        let link = ctx.lastPaymentLink;
+        if (!link) { const p = JSON.parse(await tools.payment_link(ctx, { invoice_number: ctx.invoiceNumber }).catch(() => "{}")); link = p.link; }
+        // the model sometimes retypes the long, opaque Stripe URL instead of copying it and drops or changes a
+        // character, so "the reply has *a* link" is not enough: it must have exactly the link Stripe gave us.
+        if (link && !reply.includes(link)) {
+          reply = reply.replace(/https?:\/\/(?:checkout|buy)\.stripe\.com\S*/gi, "").trim();
+          reply = `${reply}\n\n${link}`.trim();
         }
         if (!reply.includes(ctx.invoiceNumber)) reply = `${reply}\n\nInvoice: ${ctx.invoiceNumber}`.trim();
       }
