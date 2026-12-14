@@ -26,8 +26,10 @@ export async function createHarness(extraEnv = {}) {
         { id: "v1", tenant_id: "t1", make: "Toyota", model: "Fortuner", year: 2025, categories_raw: "SUV", daily_price: 250, weekly_price: 1500, monthly_price: 5000, status: "available", is_active: true, plate_number: "A1" },
         { id: "v2", tenant_id: "t1", make: "Nissan", model: "Kicks", year: 2025, categories_raw: "SUV", daily_price: 150, weekly_price: 900, monthly_price: 3000, status: "available", is_active: true, plate_number: "A2" },
       ],
+      vehicle_images: [{ id: "img1", tenant_id: "t1", vehicle_id: "v1", storage_path: "v1/front.jpg", file_name: "front.jpg", is_primary: true, sort_order: 0 }],
     });
     H.sent.length = 0; H.aiCalls.length = 0; H.secondCalls.length = 0; H.second = "sales"; H.signedIn.clear(); H.downloads.length = 0; H.stripe.length = 0; H.staffCalls.length = 0; delete process.env.STRIPE_SECRET_KEY; H.script = []; H.media = { MEDIA1: { mime: "image/jpeg" }, MEDIA2: { mime: "image/jpeg" }, MEDIA3: { mime: "image/jpeg" } };
+    H.transcript = "I need the Fortuner tomorrow for 3 days"; H.transcriptionCalls = [];
   };
   H.reset();
 
@@ -57,6 +59,11 @@ export async function createHarness(extraEnv = {}) {
     const u = new URL(req.url);
     const j = (status, body, headers = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
     if (u.hostname === "fake.ai") {
+      if (u.pathname.endsWith("/audio/transcriptions")) {
+        H.transcriptionCalls.push(true);
+        if (H.transcript === "ERROR") return j(500, { error: { code: "server_error" } });
+        return j(200, { text: H.transcript ?? "" });
+      }
       const body = await req.json();
       // round 7: the model's second opinion on a danger word (api/_wa-second.ts) is a separate kind of call: it never uses the scripted answers of the chat
       if (body.response_format?.json_schema?.name === "verdict") {
@@ -133,6 +140,7 @@ export async function createHarness(extraEnv = {}) {
   };
   H.button = (id, title = "Confirm") => ({ type: "interactive", interactive: { type: "button_reply", button_reply: { id, title } } });
   H.image = (id = "MEDIA1", caption) => ({ type: "image", image: { id, mime_type: "image/jpeg", ...(caption ? { caption } : {}) } });
+  H.audio = (id = "MEDIA1") => ({ type: "audio", audio: { id } });
   H.call = (name, args = {}) => ({ role: "assistant", content: null, tool_calls: [{ id: "c" + ++uid, type: "function", function: { name, arguments: JSON.stringify(args) } }] });
   H.text = (t) => ({ role: "assistant", content: t });
   H.toolOuts = (i = -1) => H.aiCalls.at(i).messages.filter((m) => m.role === "tool").map((m) => JSON.parse(m.content));

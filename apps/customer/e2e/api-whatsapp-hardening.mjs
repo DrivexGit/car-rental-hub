@@ -953,4 +953,38 @@ check("round 8 net: a bare cry for help has a danger word (the model is asked) a
   check("round 8, 11 shapes of 20,000 characters through lists + net: the slowest is under 300 ms", worst < 300, `${which} ${Math.round(worst)} ms`); console.log(`round 8 speed: slowest ${which} ${Math.round(worst)} ms`); }
 
 
+// voice messages: transcribed into text before the model and the saved history see them, except while an emergency is open
+{ H.reset(); H.transcript = "I need the Fortuner tomorrow for 3 days";
+  H.script = [text("Sure, checking that for you.")]; await say("", H.audio());
+  check("voice: transcribed before the model, and the question is answered like typed text", H.aiCalls.at(-1).messages.at(-1).content === H.transcript, H.aiCalls.at(-1).messages.at(-1).content);
+  check("voice: the saved inbound message is the transcript, not [audio]", T.messages.find((m) => m.direction === "inbound").message_text === H.transcript);
+  check("voice: exactly one transcription call was made", H.transcriptionCalls.length === 1, String(H.transcriptionCalls.length));
+
+  H.reset(); H.transcript = ""; H.script = [text("OK")]; await say("", H.audio());
+  check("voice: an empty transcription falls back to [audio] (the model is told to ask them to type)", T.messages.find((m) => m.direction === "inbound").message_text === "[audio]");
+
+  H.reset(); H.transcript = "ERROR"; H.script = [text("OK")]; await say("", H.audio());
+  check("voice: a failed transcription call also falls back to [audio], nothing throws", T.messages.find((m) => m.direction === "inbound").message_text === "[audio]");
+
+  H.reset(); T.conversation_states = [{ id: "cs1", tenant_id: "t1", lead_id: "lead1", current_stage: "human_handoff", handoff_needed: true, collected_fields: { urgent_at: new Date().toISOString() } }];
+  await say("", H.audio());
+  check("voice: not transcribed while an emergency is open (the safety text is sent right away)", H.transcriptionCalls.length === 0 && /999/.test(H.lastText()), String(H.transcriptionCalls.length)); }
+
+// send_car_photo: a real photo link from vehicle_images, sent as its own WhatsApp image message right after the reply
+{ H.reset();
+  H.script = [call("send_car_photo", { modelId: "toyota-fortuner" }), text("Here is a photo of the Fortuner.")];
+  await say("can you send me a photo of the fortuner?");
+  const img = H.sent.find((m) => m.type === "image");
+  check("send_car_photo: a photo message is sent after the reply", !!img, JSON.stringify(H.sent.map((m) => m.type)));
+  check("send_car_photo: the link points at the public vehicle-images bucket", img?.image?.link === "https://fake.supabase.co/storage/v1/object/public/vehicle-images/v1/front.jpg", img?.image?.link);
+  check("send_car_photo: the photo is also saved in the message history", T.messages.some((m) => m.direction === "outbound" && m.message_text === "[photo]"));
+
+  H.reset(); H.script = [call("send_car_photo", { modelId: "not-a-real-car" }), text("Sorry, I could not find that car.")];
+  await say("send me a photo of a Lamborghini");
+  check("send_car_photo: an unknown car returns an error, no photo is sent", H.toolOut().error && !H.sent.some((m) => m.type === "image"), H.toolOut());
+
+  H.reset(); T.vehicle_images = []; H.script = [call("send_car_photo", { modelId: "toyota-fortuner" }), text("No photo yet, sorry.")];
+  await say("send me a photo of the fortuner");
+  check("send_car_photo: a real car with no saved photo returns an error, no photo is sent", H.toolOut().error && !H.sent.some((m) => m.type === "image"), H.toolOut()); }
+
 await H.finish();
