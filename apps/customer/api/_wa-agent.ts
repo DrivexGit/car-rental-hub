@@ -30,7 +30,7 @@ export const aiEnabled = () => process.env.WA_AI_ENABLED === "true" && !!process
 type Lead = { id: string; full_name: string | null; current_stage: string | null };
 type Ctx = { lead: Lead; phone: string; waName: string | null; inboundId: string; inbound: any; state: any; customer: Customer | null; sent: string[];
   deadline: number; lang: Script; chat: string; urgent?: boolean; invoiceNumber?: string; payLater?: boolean; newReservationId?: string;
-  staffPause?: boolean; longStayDays?: number; assist?: boolean; lastPaymentLink?: string; photoToSend?: string };
+  staffPause?: boolean; longStayDays?: number; assist?: boolean; lastPaymentLink?: string; photoToSend?: { link: string; caption: string } };
 
 // What a booking status means for the customer (read fresh from the database, never from what the assistant said before).
 const MEANING: Record<string, string> = { pending: "waiting for payment, NOT confirmed yet", confirmed: "confirmed", active: "car is with the customer now", completed: "finished", cancelled: "cancelled" };
@@ -61,7 +61,7 @@ Truth
 
 Booking flow (in this order; skip what you already know)
 1. Understand what they need. To suggest cars or answer "how much", call search_cars (with the pickup date and number of days when you know them, so availability is real).
-2. Collect: the car (its modelId exactly as search_cars returns it, e.g. toyota-fortuner), pickup date and time (if they do not say a time, call quote with 10:00 right away; the summary shows it and they can change it — do not ask for the time first) (resolve "tomorrow", "Friday", "بكرة", «فردا» against the current Dubai date and time; if they give a Persian or Hijri date or Persian/Arabic digits, convert it; always repeat the date with its weekday so they can check), rental length, pickup place (our office in Dubai unless they ask for delivery; delivery rules are in the FAQ) and return place. Dates in the past are not possible.
+2. Collect: the car (its modelId exactly as search_cars returns it, e.g. toyota-fortuner), pickup date and time (if they do not say a time, call quote with 10:00 right away; the summary shows it and they can change it — do not ask for the time first) (resolve "tomorrow", "Friday", "بكرة", «فردا» against the current Dubai date and time; if they give a Persian or Hijri date or Persian/Arabic digits, convert it; always repeat the date with its weekday so they can check), rental length, pickup place (our office in Dubai unless they ask for delivery; delivery rules are in the FAQ) and return place. Dates in the past are not possible. If they give a day and month with no year, and that date has already passed this year, do NOT assume a year yourself: tell them that date is in the past and ask whether they mean next year, naming the full date (with the year) so they can confirm or correct it.
    Period, by length: under 7 days -> daily (qty = days). 7-29 days -> weekly if the days are an exact number of weeks (qty = weeks), otherwise daily (qty = days); this whole 7-29 range is always quotable by you right now — never say a colleague is needed here (example: 10 days -> daily, qty 10, quote it immediately). Exactly 30 days, or a whole number of months (60, 90...) -> monthly (qty = months). ONLY 31 to 59 days (for example 40 days) can NOT be quoted: never state, estimate or round any price for it (no whole-month price, no per-day maths); say a colleague will give the exact price and will message them shortly, and call handoff with pause=true. More than 60 days that is not a whole number of months: explain that online bookings are in whole months and offer the nearest options. Always pass requested_days to quote: the exact number of days the customer asked for.
 3. Offer the extras once, all in one short message, as soon as the car and dates are clear (in the same reply that confirms the car is free), unless they already said what they want: full coverage insurance (${FULL_COVER_PCT}% of the rental), additional driver (${DRIVER_DAILY} AED/day, ${DRIVER_MONTHLY} AED/month on monthly), child seat (${CHILD_SEAT_DAILY} AED/day). Deposit: ${DEPOSIT_AMOUNT} AED blocked on the card at pickup and released after return, OR a one-time ${NO_DEPOSIT_FEE} AED "no deposit" fee (extra id no_deposit).
 4. Before the summary, check customer_status. The booking needs exactly: full name, email, a photo of the Emirates ID OR the passport (one of them), and a photo of the driving licence. Ask only for what customer_status lists as missing; never ask for a visa, a second ID or an international licence. Save name/email with save_profile. Every photo or PDF the customer sends must be saved: call save_document once per file with the right type, even if that document type was sent before (ask which document it is if unclear). If a document is rejected, tell them why and ask for a new one.
@@ -75,7 +75,7 @@ Other cases
 - Emergency (accident, breakdown, police, theft, injury, locked out): first tell them calmly what to do (safety first, 999 for police/ambulance), then call handoff with urgent=true. The system also detects emergencies itself, adds the safety steps (999) and alerts staff; never promise a time for the call, say the team will contact them as soon as possible.
 - A voice message is transcribed into text before you see it: answer it exactly like a typed message. If it still shows as literally "[audio]", the transcription failed; kindly ask them to type instead, and if it may be an emergency, tell them to call 999 first and to write what happened.
 - Location pins ([location] lat, lng) can be used as the pickup/return place.
-- If the customer asks to see a photo, or you have one and more would help, call send_car_photo with its modelId (exactly as search_cars returned it). It is sent automatically right after your message as a separate photo, so never say you cannot send photos; if the tool returns no photo, say so plainly.
+- If the customer asks to see a photo, or names and settles on one specific car (e.g. "the Benz is fine"), call send_car_photo with its modelId (exactly as search_cars returned it). It sends a small card (photo, specs, site link) automatically right BEFORE your message, so never repeat its specs or link yourself and never say you cannot send photos; if the tool returns no photo, say so plainly.
 - Greetings only: greet back briefly and ask how you can help with a car.`;
 
 const TOOLS = [
@@ -92,7 +92,7 @@ const TOOLS = [
       requested_days: { type: "integer", description: "The exact number of days the customer asked for. Must equal the period length; never round" },
       car_change_confirmed: { type: "boolean", description: "true only when the customer's latest message names or accepts a different car than the open summary" },
       language: { type: "string", description: "Customer's language code, e.g. en, ar, fa, ru" } } } },
-  { name: "send_car_photo", description: "Sends one real photo of a car model as a WhatsApp image, right after your message. Call when the customer asks to see or send a photo/picture of a specific car.",
+  { name: "send_car_photo", description: "Sends a little car card (its real photo, with specs and the site link as the caption) as a WhatsApp image, right BEFORE your message. Call when the customer asks to see a photo of a specific car, and also as soon as the customer has named and settled on one specific car you can book.",
     parameters: { type: "object", required: ["modelId"], properties: { modelId: { type: "string", description: "Exactly as search_cars returns it, e.g. toyota-fortuner" } } } },
   { name: "customer_status", description: "This customer's profile (name, email), missing documents, bookings and invoices.", parameters: { type: "object", properties: {} } },
   { name: "save_profile", description: "Save the customer's full name and/or email.", parameters: { type: "object", properties: { full_name: { type: "string" }, email: { type: "string" } } } },
@@ -369,19 +369,23 @@ const tools: Record<string, (c: Ctx, a: any) => Promise<string>> = {
     // the customer named a car and it is free for their dates: the next step is the extras, in the same reply
     const named = (a.make || a.model) && start && list.some((m: any) => m.available);
     return ok({ prices_include_vat: true, currency: "AED", checked_period: start ? { from: a.pickup_date, days } : null, models: list.slice(0, 10), more: Math.max(list.length - 10, 0),
-      ...(named ? { next: "In this same reply, also offer the extras in one short question (full coverage insurance, additional driver, child seat) and the deposit choice (normal deposit or the no-deposit fee), unless they already chose." } : {}) });
+      ...(named ? { next: "Call send_car_photo for this car now, so its photo card is sent before your reply. In this same reply, also offer the extras in one short question (full coverage insurance, additional driver, child seat) and the deposit choice (normal deposit or the no-deposit fee), unless they already chose." } : {}) });
   },
 
-  /** Sends one photo of the car (its primary photo, same ones staff manage in Car Photos) as a separate WhatsApp image message, right after the reply. */
+  /** Sends one photo of the car (its primary photo, same ones staff manage in Car Photos), with its specs and site link as the caption, as a
+   *  separate WhatsApp image message BEFORE the reply (a little car "card" the customer sees first). */
   async send_car_photo(c, a) {
-    const { data: cars } = await db().from("vehicles").select("id,make,model").eq("tenant_id", TENANT_ID).eq("is_active", true);
+    const { data: cars } = await db().from("vehicles").select("id,make,model,year,categories_raw,daily_price").eq("tenant_id", TENANT_ID).eq("is_active", true);
     const v = (cars ?? []).find((x) => slug(x.make, x.model) === String(a.modelId));
     if (!v) return ok({ error: "Unknown car. Call search_cars first to get the exact modelId." });
     const { data: img } = await db().from("vehicle_images").select("storage_path").eq("vehicle_id", v.id)
       .order("is_primary", { ascending: false }).order("sort_order").limit(1).maybeSingle();
     if (!img) return ok({ error: "No photo saved for this car yet. Say so, do not promise one." });
-    c.photoToSend = `${process.env.SUPABASE_URL}/storage/v1/object/public/vehicle-images/${img.storage_path}`;
-    return ok({ sent: true, note: "The photo is attached automatically right after your message; do not say you cannot send photos." });
+    const caption = [`*${v.make} ${v.model}*${v.year ? ` (${v.year})` : ""}`,
+      [v.categories_raw, v.daily_price ? `${Number(v.daily_price)} AED/day` : null].filter(Boolean).join(" • "),
+      `${APP_URL()}/book/${v.id}`].filter(Boolean).join("\n");
+    c.photoToSend = { link: `${process.env.SUPABASE_URL}/storage/v1/object/public/vehicle-images/${img.storage_path}`, caption };
+    return ok({ sent: true, note: "The photo card (with specs and the site link) is sent automatically right before your message; do not say you cannot send photos, and do not repeat the specs or link yourself." });
   },
 
   async quote(c, a) {
@@ -615,7 +619,7 @@ async function send(to: string, payload: Record<string, unknown>) {
   return (data?.messages?.[0]?.id as string | undefined) ?? null;
 }
 const sendText = (to: string, body: string) => send(to, { type: "text", text: { body: body.slice(0, 4000), preview_url: true } });
-const sendImage = (to: string, link: string) => send(to, { type: "image", image: { link } });
+const sendImage = (to: string, link: string, caption?: string) => send(to, { type: "image", image: { link, ...(caption ? { caption } : {}) } });
 const sendSummary = (to: string, q: any) => {
   const t = L[q.lang] ?? L.en;
   return send(to, { type: "interactive", interactive: { type: "button", body: { text: String(q.summary).slice(0, 1024) }, action: { buttons: [
@@ -886,10 +890,10 @@ export async function replyOnWhatsApp(lead: Lead, number: string, waName: string
     // an emergency always gets the safety steps (999), whatever the model wrote
     if (ctx.urgent && !/999|٩٩٩|۹۹۹/.test(reply)) reply = `${safetyFor(lang)}\n\n${reply}`.trim();
     const intent = ctx.sent.join(",") || null;
+    // a car card (photo + specs + site link) requested this turn: sent as its own message BEFORE the reply, so the customer sees it first
+    if (ctx.photoToSend) await logOut(lead, "[photo]", await sendImage(number, ctx.photoToSend.link, ctx.photoToSend.caption), intent, "ai");
     const id = await sendText(number, reply);
     await logOut(lead, reply, id, intent);
-    // a car photo requested this turn: sent as its own message, after the reply (the model already said it is coming)
-    if (ctx.photoToSend) await logOut(lead, "[photo]", await sendImage(number, ctx.photoToSend), intent, "ai");
     // a quote made in this turn: send the server's own summary with the Confirm button; if it does not arrive, the quote is dropped
     if (state.quote?.seen === inboundId) {
       const sid = id !== undefined ? await sendSummary(number, state.quote) : undefined;

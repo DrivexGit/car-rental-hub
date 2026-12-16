@@ -970,13 +970,17 @@ check("round 8 net: a bare cry for help has a danger word (the model is asked) a
   await say("", H.audio());
   check("voice: not transcribed while an emergency is open (the safety text is sent right away)", H.transcriptionCalls.length === 0 && /999/.test(H.lastText()), String(H.transcriptionCalls.length)); }
 
-// send_car_photo: a real photo link from vehicle_images, sent as its own WhatsApp image message right after the reply
+// send_car_photo: a real photo + specs + site link from vehicle_images, sent as its own WhatsApp image message right BEFORE the reply (a car card)
 { H.reset();
   H.script = [call("send_car_photo", { modelId: "toyota-fortuner" }), text("Here is a photo of the Fortuner.")];
   await say("can you send me a photo of the fortuner?");
   const img = H.sent.find((m) => m.type === "image");
-  check("send_car_photo: a photo message is sent after the reply", !!img, JSON.stringify(H.sent.map((m) => m.type)));
+  const textIdx = H.sent.findIndex((m) => m.type === "text");
+  const imgIdx = H.sent.findIndex((m) => m.type === "image");
+  check("send_car_photo: a photo card is sent", !!img, JSON.stringify(H.sent.map((m) => m.type)));
+  check("send_car_photo: the photo card is sent before the reply", imgIdx !== -1 && textIdx !== -1 && imgIdx < textIdx, JSON.stringify(H.sent.map((m) => m.type)));
   check("send_car_photo: the link points at the public vehicle-images bucket", img?.image?.link === "https://fake.supabase.co/storage/v1/object/public/vehicle-images/v1/front.jpg", img?.image?.link);
+  check("send_car_photo: the caption has the car's specs and the site link", img?.image?.caption === "*Toyota Fortuner* (2025)\nSUV • 250 AED/day\nhttps://app.drivex.ae/book/v1", img?.image?.caption);
   check("send_car_photo: the photo is also saved in the message history", T.messages.some((m) => m.direction === "outbound" && m.message_text === "[photo]"));
 
   H.reset(); H.script = [call("send_car_photo", { modelId: "not-a-real-car" }), text("Sorry, I could not find that car.")];
