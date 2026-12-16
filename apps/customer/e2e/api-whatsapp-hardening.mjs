@@ -980,7 +980,8 @@ check("round 8 net: a bare cry for help has a danger word (the model is asked) a
   check("send_car_photo: a photo card is sent", !!img, JSON.stringify(H.sent.map((m) => m.type)));
   check("send_car_photo: the photo card is sent before the reply", imgIdx !== -1 && textIdx !== -1 && imgIdx < textIdx, JSON.stringify(H.sent.map((m) => m.type)));
   check("send_car_photo: the link points at the public vehicle-images bucket", img?.image?.link === "https://fake.supabase.co/storage/v1/object/public/vehicle-images/v1/front.jpg", img?.image?.link);
-  check("send_car_photo: the caption has the car's specs and the site link", img?.image?.caption === "*Toyota Fortuner* (2025)\nSUV • 250 AED/day\nhttps://app.drivex.ae/book/v1", img?.image?.caption);
+  check("send_car_photo: the caption has the car's specs and the site link", img?.image?.caption === "*Toyota Fortuner* (2025)\nSUV\nhttps://app.drivex.ae/book/toyota-fortuner", img?.image?.caption);
+  check("send_car_photo: the site link uses the model slug (the app route /book/:carId), not the vehicle row id, and the caption has no price", !/book\/v1/.test(img?.image?.caption ?? "") && !/AED/.test(img?.image?.caption ?? ""), img?.image?.caption);
   check("send_car_photo: the photo is also saved in the message history", T.messages.some((m) => m.direction === "outbound" && m.message_text === "[photo]"));
 
   H.reset(); H.script = [call("send_car_photo", { modelId: "not-a-real-car" }), text("Sorry, I could not find that car.")];
@@ -990,5 +991,28 @@ check("round 8 net: a bare cry for help has a danger word (the model is asked) a
   H.reset(); T.vehicle_images = []; H.script = [call("send_car_photo", { modelId: "toyota-fortuner" }), text("No photo yet, sorry.")];
   await say("send me a photo of the fortuner");
   check("send_car_photo: a real car with no saved photo returns an error, no photo is sent", H.toolOut().error && !H.sent.some((m) => m.type === "image"), H.toolOut()); }
+
+// PR 37 follow-ups: one card per car per chat, a failed image is not logged as sent, a past pickup date is refused by search_cars
+{ H.reset();
+  H.script = [call("send_car_photo", { modelId: "toyota-fortuner" }), text("The Fortuner is free.")];
+  await say("I like the fortuner");
+  H.script = [call("send_car_photo", { modelId: "toyota-fortuner" }), text("Same car, other dates.")];
+  await say("what about next week?");
+  check("send_car_photo: the same car's card is sent once per chat", H.sent.filter((m) => m.type === "image").length === 1, JSON.stringify(H.sent.map((m) => m.type)));
+  check("send_car_photo: the repeat call is told it was already sent", H.toolOut().already_sent === true, JSON.stringify(H.toolOut()));
+
+  H.reset(); H.failImage = true;
+  H.script = [call("send_car_photo", { modelId: "toyota-fortuner" }), text("Here is the Fortuner.")];
+  await say("show me the fortuner");
+  check("send_car_photo: when the image fails the text reply still goes", H.sent.some((m) => m.type === "text"), JSON.stringify(H.sent.map((m) => m.type)));
+  check("send_car_photo: a failed image is not logged as sent", !T.messages.some((m) => m.message_text === "[photo]"));
+  H.failImage = false;
+  H.script = [call("send_car_photo", { modelId: "toyota-fortuner" }), text("Here is the Fortuner.")];
+  await say("try again");
+  check("send_car_photo: after a failed send the card can be sent again", H.sent.some((m) => m.type === "image"), JSON.stringify(H.sent.map((m) => m.type)));
+
+  H.reset(); H.script = [call("search_cars", { make: "Toyota", pickup_date: "2020-01-05", days: 3 }), text("Which date?")];
+  await say("fortuner on 5 january");
+  check("search_cars: a past pickup date is refused", /past/.test(H.toolOut().error ?? ""), JSON.stringify(H.toolOut())); }
 
 await H.finish();
