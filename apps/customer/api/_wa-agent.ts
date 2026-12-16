@@ -30,7 +30,7 @@ export const aiEnabled = () => process.env.WA_AI_ENABLED === "true" && !!process
 type Lead = { id: string; full_name: string | null; current_stage: string | null };
 type Ctx = { lead: Lead; phone: string; waName: string | null; inboundId: string; inbound: any; state: any; customer: Customer | null; sent: string[];
   deadline: number; lang: Script; chat: string; urgent?: boolean; invoiceNumber?: string; payLater?: boolean; newReservationId?: string;
-  staffPause?: boolean; longStayDays?: number; assist?: boolean; lastPaymentLink?: string; photoToSend?: { link: string; caption: string } };
+  staffPause?: boolean; longStayDays?: number; assist?: boolean; lastPaymentLink?: string; photoToSend?: { link: string; caption: string; modelId: string } };
 
 // What a booking status means for the customer (read fresh from the database, never from what the assistant said before).
 const MEANING: Record<string, string> = { pending: "waiting for payment, NOT confirmed yet", confirmed: "confirmed", active: "car is with the customer now", completed: "finished", cancelled: "cancelled" };
@@ -75,7 +75,7 @@ Other cases
 - Emergency (accident, breakdown, police, theft, injury, locked out): first tell them calmly what to do (safety first, 999 for police/ambulance), then call handoff with urgent=true. The system also detects emergencies itself, adds the safety steps (999) and alerts staff; never promise a time for the call, say the team will contact them as soon as possible.
 - A voice message is transcribed into text before you see it: answer it exactly like a typed message. If it still shows as literally "[audio]", the transcription failed; kindly ask them to type instead, and if it may be an emergency, tell them to call 999 first and to write what happened.
 - Location pins ([location] lat, lng) can be used as the pickup/return place.
-- If the customer asks to see a photo, or names and settles on one specific car (e.g. "the Benz is fine"), call send_car_photo with its modelId (exactly as search_cars returned it). It sends a small card (photo, specs, site link) automatically right BEFORE your message, so never repeat its specs or link yourself and never say you cannot send photos; if the tool returns no photo, say so plainly.
+- If the customer asks to see a photo, or names and settles on one specific car (e.g. "the Benz is fine"), call send_car_photo with its modelId (exactly as search_cars returned it). It sends a small card (photo, short specs, site link; no price) automatically right BEFORE your message, so never repeat its specs or link yourself and never say you cannot send photos; if the tool returns no photo, say so plainly.
 - Greetings only: greet back briefly and ask how you can help with a car.`;
 
 const TOOLS = [
@@ -342,6 +342,7 @@ const tools: Record<string, (c: Ctx, a: any) => Promise<string>> = {
     if (a.category) q = q.ilike("categories_raw", `%${a.category}%`);
     if (a.make) q = q.ilike("make", `%${a.make}%`);
     if (a.model) q = q.ilike("model", `%${a.model}%`);
+    if (a.pickup_date && String(a.pickup_date) < new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10)) return ok({ error: "That pickup date is in the past. Ask the customer for a date from today (if they gave no year, ask whether they mean next year)." });
     if (a.max_daily_price) q = q.lte("daily_price", a.max_daily_price);
     const [{ data: cars }, { data: offers }] = await Promise.all([q.order("daily_price"), db().from("offers").select("title,discount_pct").eq("tenant_id", TENANT_ID).eq("kind", "car").eq("is_active", true)]);
     let busy = new Set<string>();
@@ -375,16 +376,18 @@ const tools: Record<string, (c: Ctx, a: any) => Promise<string>> = {
   /** Sends one photo of the car (its primary photo, same ones staff manage in Car Photos), with its specs and site link as the caption, as a
    *  separate WhatsApp image message BEFORE the reply (a little car "card" the customer sees first). */
   async send_car_photo(c, a) {
-    const { data: cars } = await db().from("vehicles").select("id,make,model,year,categories_raw,daily_price").eq("tenant_id", TENANT_ID).eq("is_active", true);
+    const { data: cars } = await db().from("vehicles").select("id,make,model,year,categories_raw").eq("tenant_id", TENANT_ID).eq("is_active", true);
     const v = (cars ?? []).find((x) => slug(x.make, x.model) === String(a.modelId));
     if (!v) return ok({ error: "Unknown car. Call search_cars first to get the exact modelId." });
+    // one card per car per chat: the model asks for it again whenever the dates change
+    if ((c.state.cards_sent ?? []).includes(String(a.modelId))) return ok({ sent: true, already_sent: true, note: "This car's card was already sent earlier in this chat. Do not call send_car_photo for it again; just answer." });
     const { data: img } = await db().from("vehicle_images").select("storage_path").eq("vehicle_id", v.id)
       .order("is_primary", { ascending: false }).order("sort_order").limit(1).maybeSingle();
     if (!img) return ok({ error: "No photo saved for this car yet. Say so, do not promise one." });
-    const caption = [`*${v.make} ${v.model}*${v.year ? ` (${v.year})` : ""}`,
-      [v.categories_raw, v.daily_price ? `${Number(v.daily_price)} AED/day` : null].filter(Boolean).join(" • "),
-      `${APP_URL()}/book/${v.id}`].filter(Boolean).join("\n");
-    c.photoToSend = { link: `${process.env.SUPABASE_URL}/storage/v1/object/public/vehicle-images/${img.storage_path}`, caption };
+    // no price in the card: it would not match the quote (offers, weekly/monthly, VAT) and bypasses the "no price for 31-59 days" rule.
+    // The site route is /book/<modelId> (the model slug), never the vehicle row id.
+    const caption = [`*${v.make} ${v.model}*${v.year ? ` (${v.year})` : ""}`, v.categories_raw, `${APP_URL()}/book/${a.modelId}`].filter(Boolean).join("\n").slice(0, 1024);
+    c.photoToSend = { link: `${process.env.SUPABASE_URL}/storage/v1/object/public/vehicle-images/${img.storage_path}`, caption, modelId: String(a.modelId) };
     return ok({ sent: true, note: "The photo card (with specs and the site link) is sent automatically right before your message; do not say you cannot send photos, and do not repeat the specs or link yourself." });
   },
 
@@ -891,7 +894,10 @@ export async function replyOnWhatsApp(lead: Lead, number: string, waName: string
     if (ctx.urgent && !/999|٩٩٩|۹۹۹/.test(reply)) reply = `${safetyFor(lang)}\n\n${reply}`.trim();
     const intent = ctx.sent.join(",") || null;
     // a car card (photo + specs + site link) requested this turn: sent as its own message BEFORE the reply, so the customer sees it first
-    if (ctx.photoToSend) await logOut(lead, "[photo]", await sendImage(number, ctx.photoToSend.link, ctx.photoToSend.caption), intent, "ai");
+    if (ctx.photoToSend) {
+      const pid = await sendImage(number, ctx.photoToSend.link, ctx.photoToSend.caption);
+      if (pid !== undefined) { await logOut(lead, "[photo]", pid, intent, "ai"); state.cards_sent = [...(state.cards_sent ?? []), ctx.photoToSend.modelId].slice(-20); }
+    }
     const id = await sendText(number, reply);
     await logOut(lead, reply, id, intent);
     // a quote made in this turn: send the server's own summary with the Confirm button; if it does not arrive, the quote is dropped

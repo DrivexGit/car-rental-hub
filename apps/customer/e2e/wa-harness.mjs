@@ -28,7 +28,7 @@ export async function createHarness(extraEnv = {}) {
       ],
       vehicle_images: [{ id: "img1", tenant_id: "t1", vehicle_id: "v1", storage_path: "v1/front.jpg", file_name: "front.jpg", is_primary: true, sort_order: 0 }],
     });
-    H.sent.length = 0; H.aiCalls.length = 0; H.secondCalls.length = 0; H.second = "sales"; H.signedIn.clear(); H.downloads.length = 0; H.stripe.length = 0; H.staffCalls.length = 0; delete process.env.STRIPE_SECRET_KEY; H.script = []; H.media = { MEDIA1: { mime: "image/jpeg" }, MEDIA2: { mime: "image/jpeg" }, MEDIA3: { mime: "image/jpeg" } };
+    H.failImage = false; H.sent.length = 0; H.aiCalls.length = 0; H.secondCalls.length = 0; H.second = "sales"; H.signedIn.clear(); H.downloads.length = 0; H.stripe.length = 0; H.staffCalls.length = 0; delete process.env.STRIPE_SECRET_KEY; H.script = []; H.media = { MEDIA1: { mime: "image/jpeg" }, MEDIA2: { mime: "image/jpeg" }, MEDIA3: { mime: "image/jpeg" } };
     H.transcript = "I need the Fortuner tomorrow for 3 days"; H.transcriptionCalls = [];
   };
   H.reset();
@@ -83,7 +83,7 @@ export async function createHarness(extraEnv = {}) {
     if (u.hostname === "staff.fake") { H.staffCalls.push(await req.json()); return j(200, {}); }
     if (u.hostname === "api.stripe.com") { const id = "cs_" + ++uid; H.stripe.push(id); return j(200, { id, url: `https://checkout.stripe.com/c/pay/${id}` }); }
     if (u.hostname === "graph.facebook.com") {
-      if (req.method === "POST") { H.sent.push(await req.json()); return j(200, { messages: [{ id: "wamid.out" + H.sent.length }] }); }
+      if (req.method === "POST") { const body = await req.json(); if (H.failImage && body.type === "image") return j(500, { error: { code: 1, message: "image failed" } }); H.sent.push(body); return j(200, { messages: [{ id: "wamid.out" + H.sent.length }] }); }
       const m = u.pathname.match(/\/(MEDIA\d)$/), f = u.pathname.match(/\/file\/(MEDIA\d)$/);
       const hang = () => new Promise((_, rej) => req.signal.addEventListener("abort", () => rej(new DOMException("timed out", "TimeoutError"))));
       if (f) { H.downloads.push(f[1]); const med = H.media[f[1]] ?? {}; return new Response(med.bytes ?? new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46]), { status: 200, headers: med.length ? { "content-length": String(med.length) } : {} }); }
